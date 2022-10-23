@@ -67,7 +67,7 @@ for (const category of readdirSync("./events")) {
 		}
 	}
 }
-console.log("\n");
+console.log(" ");
 for (const file of readdirSync("./system/functions/")) {
 	global.bot.functions[file.slice(0, -3)] = require(`./system/functions/${file}`);
 }

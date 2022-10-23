@@ -19,7 +19,7 @@ module.exports = async (client) => {
 
 	await global.bot.player.init(client.user.id);
 	Logger.log("BOT", `Зашёл как ${client.user.tag}!`);
-	console.log("\n");
+	console.log(" ");
 
 	// Разбан забаненных
 	const bannedUsers = await bot.database.punishment.findMany({
