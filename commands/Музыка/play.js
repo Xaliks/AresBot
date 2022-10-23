@@ -26,7 +26,8 @@ module.exports.run = async (interaction) => {
 		!interaction.member.voice.channel
 			.permissionsFor(interaction.guild.members.me)
 			.has(PermissionFlagsBits.Connect) ||
-		interaction.member.voice.channel.userLimit <= interaction.member.voice.channel.members.size
+		(interaction.member.voice.channel.userLimit &&
+			interaction.member.voice.channel.userLimit <= interaction.member.voice.channel.members.size)
 	) {
 		return bot.functions.error(
 			interaction,
