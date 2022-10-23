@@ -1,0 +1,41 @@
+const plural = require("./plural");
+
+module.exports = (ms, { shortFormat = false } = {}) => {
+	const seconds = Math.floor((ms / 1000) % 60);
+	const minutes = Math.floor((ms / 1000 / 60) % 60);
+	const hours = Math.floor((ms / 1000 / 60 / 60) % 24);
+	const days = Math.floor((ms / 1000 / 60 / 60 / 24) % 30);
+	const years = Math.floor((ms / 1000 / 60 / 60 / 24 / 30 / 365) % 100);
+
+	const text = [];
+
+	if (years > 0) text.push(time("y", years));
+	if (days > 0) text.push(time("d", days));
+	if (hours > 0) text.push(time("h", hours));
+	if (minutes > 0) text.push(time("min", minutes));
+	if (seconds > 0) text.push(time("s", seconds));
+
+	if (text.length === 0) return time("ms", ms);
+	if (text.length === 1) return text[0];
+	if (text.length === 2) return `${text[0]} и ${text[1]}`;
+	return `${text[0]}, ${text[1]} и ${text[2]}`;
+
+	function time(name, time) {
+		if (shortFormat) {
+			const data = { y: "г", d: "дн", h: "ч", min: "мин", s: "сек", ms: "мс" };
+
+			return `${time} ${data[name]}`;
+		}
+
+		const data = {
+			y: ["год", "года", "лет"],
+			d: ["день", "дня", "дней"],
+			h: ["час", "часа", "часов"],
+			min: ["минута", "минуты", "минут"],
+			s: ["секунда", "секунды", "секунд"],
+			ms: ["миллисекунда", "миллисекунды", "миллисекунд"],
+		};
+
+		return plural(time, data[name]);
+	}
+};
