@@ -27,7 +27,8 @@ module.exports = (payload) => {
 			.setDescription(
 				`Длительность: **\` ${humanizeTime(payload.state.position)} \`** / **\` ${
 					track.isStream ? "Прямая трансляция" : humanizeTime(track.duration)
-				} \`**`,
+				} \`**
+Громкость: **${player.volume}%**`,
 			)
 			.setFooter({ text: `Запросил: ${track.requester.username}` });
 

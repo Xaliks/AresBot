@@ -51,17 +51,17 @@ module.exports.run = async (interaction) => {
 	player.connect();
 	player.queue.add(track);
 
+	interaction.reply({
+		content: `\` ➕ \` Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
+	});
+
 	if (
 		!player.playing &&
 		!player.paused &&
 		(!player.queue.size || player.queue.totalSize === search.tracks.length)
 	) {
-		player.play();
+		return player.play();
 	}
-
-	return interaction.reply({
-		content: `\` ➕ \` Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
-	});
 };
 
 module.exports.help = {

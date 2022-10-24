@@ -13,9 +13,10 @@ module.exports = async (player, track) => {
 				.setURL(track.uri)
 				.setThumbnail(track.displayThumbnail())
 				.setDescription(
-					`Длительность: **\` ${
+					`Длительность: **\` 00:00 \`** / **\` ${
 						track.isStream ? "Прямая трансляция" : humanizeTime(track.duration)
-					} \`**`,
+					} \`**
+Громкость: **${player.volume}%**`,
 				)
 				.setFooter({ text: `Запросил: ${track.requester.username}` }),
 		],
