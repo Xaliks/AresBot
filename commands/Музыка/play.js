@@ -39,6 +39,8 @@ module.exports.run = async (interaction) => {
 		);
 	}
 
+	await interaction.deferReply({ ephemeral: true });
+
 	const search = await bot.player.search(query, interaction.user);
 	const [track] = search.tracks;
 
@@ -51,7 +53,7 @@ module.exports.run = async (interaction) => {
 	player.connect();
 	player.queue.add(track);
 
-	interaction.reply({
+	interaction.editReply({
 		content: `\` ➕ \` Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
 	});
 
