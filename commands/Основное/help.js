@@ -1,4 +1,4 @@
-const { ApplicationCommandType } = require("discord.js");
+const { ApplicationCommandType, ApplicationCommandOptionType } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -9,15 +9,24 @@ module.exports.run = async (interaction) => {
 			bot.commands.get(applicationCommand.name) ||
 			bot.commands.get(`${applicationCommand.name}-${applicationCommand.options[0].name}`);
 
-		if (botCommand.help.hideHelp) return;
-
 		const commands = fields.get(botCommand.help.category) || [];
 
-		commands.push(
-			`</${applicationCommand.name}${
-				applicationCommand.options?.[0]?.type === 1 ? ` ${applicationCommand.options[0].name}` : ""
-			}:${applicationCommand.id}>`,
-		);
+		const subCommands =
+			applicationCommand.options.filter(
+				(option) => option?.type === ApplicationCommandOptionType.Subcommand,
+			) || [];
+
+		subCommands.forEach((subCommand) => {
+			const localCommand = bot.commands.get(`${applicationCommand.name}-${subCommand.name}`);
+			if (!localCommand.help.hideHelp) {
+				commands.push(`</${applicationCommand.name} ${subCommand.name}:${applicationCommand.id}>`);
+			}
+		});
+
+		if (!subCommands.length && !botCommand.help.hideHelp) {
+			commands.push(`</${applicationCommand.name}:${applicationCommand.id}>`);
+		}
+
 		fields.set(botCommand.help.category, commands);
 	});
 
@@ -41,7 +50,7 @@ module.exports.help = {
 	name: "help",
 	description: "Все команды",
 	type: ApplicationCommandType.ChatInput,
-	
+
 	cooldown: 5000, // 5 сек
 	category: "Основное",
 };
