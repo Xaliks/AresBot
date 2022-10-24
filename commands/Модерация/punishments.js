@@ -1,6 +1,6 @@
 const { ApplicationCommandType, ApplicationCommandOptionType } = require("discord.js");
-const Paginator = require("../../system/structures/Paginator");
 const Embed = require("../../system/structures/Embed");
+const Paginator = require("../../system/structures/Paginator");
 
 module.exports.run = async (interaction) => {
 	const user = interaction.options.getUser("пользователь") || interaction.user;
@@ -82,7 +82,7 @@ module.exports.help = {
 	name: "punishments",
 	description: "Нарушения пользователя",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "пользователь",
 			description: "Пользователь",
