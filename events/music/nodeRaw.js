@@ -20,7 +20,7 @@ module.exports = (payload) => {
 		const track = player.queue.current;
 
 		const embed = new Embed()
-			.setThumbnail(track.displayThumbnail())
+			.setThumbnail(track.displayThumbnail("maxresdefault"))
 			.setAuthor({ name: track.author })
 			.setTitle(track.title)
 			.setURL(track.uri)

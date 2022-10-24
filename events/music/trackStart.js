@@ -7,11 +7,10 @@ module.exports = async (player, track) => {
 		content: "` ▶️ ` Сейчас играет:",
 		embeds: [
 			new Embed()
-				.setThumbnail(track.displayThumbnail())
+				.setThumbnail(track.displayThumbnail("maxresdefault"))
 				.setAuthor({ name: track.author })
 				.setTitle(track.title)
 				.setURL(track.uri)
-				.setThumbnail(track.displayThumbnail())
 				.setDescription(
 					`Длительность: **\` 00:00 \`** / **\` ${
 						track.isStream ? "Прямая трансляция" : humanizeTime(track.duration)
