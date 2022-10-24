@@ -10,7 +10,7 @@ module.exports = (payload) => {
 			const textChannel = bot.channels.cache.get(player.textChannel);
 
 			textChannel.send({
-				content: "\\⏹️ Все участники вышли из голосового канала! Воспроизведение окончено!",
+				content: "` ⏹️ ` Все участники вышли из голосового канала! Воспроизведение окончено!",
 			});
 			player.message.delete().catch(() => null);
 
@@ -33,7 +33,7 @@ module.exports = (payload) => {
 
 		player.message
 			.edit({
-				content: "\\▶️ Сейчас играет:",
+				content: "` ▶️ ` Сейчас играет:",
 				embeds: [embed],
 			})
 			.catch(() => null);

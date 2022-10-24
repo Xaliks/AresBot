@@ -4,7 +4,7 @@ module.exports = async (player, track) => {
 	const channel = bot.channels.cache.get(player.textChannel);
 
 	player.message = await channel.send({
-		content: "\\▶️ Сейчас играет:",
+		content: "` ▶️ ` Сейчас играет:",
 		embeds: [
 			new Embed()
 				.setThumbnail(track.displayThumbnail())

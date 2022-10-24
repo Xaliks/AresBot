@@ -60,7 +60,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	return interaction.reply({
-		content: `\\➕ Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
+		content: `\` ➕ \` Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
 	});
 };
 
