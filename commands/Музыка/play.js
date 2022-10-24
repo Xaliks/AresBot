@@ -1,6 +1,8 @@
 const { ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
 
 module.exports.run = async (interaction) => {
+	await interaction.deferReply();
+
 	const query = interaction.options.getString("название");
 
 	if (!interaction.member.voice.channel) {
@@ -39,11 +41,6 @@ module.exports.run = async (interaction) => {
 		);
 	}
 
-	await interaction.deferReply({ ephemeral: true });
-
-	const search = await bot.player.search(query, interaction.user);
-	const [track] = search.tracks;
-
 	const player = bot.player.create({
 		guild: interaction.guild.id,
 		voiceChannel: interaction.member.voice.channel.id,
@@ -51,11 +48,27 @@ module.exports.run = async (interaction) => {
 	});
 
 	player.connect();
-	player.queue.add(track);
 
-	interaction.editReply({
-		content: `\` ➕ \` Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
-	});
+	const search = await bot.player.search(query, interaction.user);
+	if (search.loadType === "PLAYLIST_LOADED") {
+		for (const track of search.tracks) {
+			player.queue.add(track);
+		}
+
+		interaction.editReply({
+			content: `\` ➕ \` Плейлист **${search.playlist.name}** успешно загружен!
+> Добавлено **\` ${search.tracks.length} \`** треков. Длительность плейлиста: **${humanizeTime(
+				search.playlist.duration,
+			)}**`,
+		});
+	} else {
+		const [track] = search.tracks;
+		player.queue.add(track);
+
+		interaction.editReply({
+			content: `\` ➕ \` Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
+		});
+	}
 
 	if (
 		!player.playing &&
@@ -65,6 +78,19 @@ module.exports.run = async (interaction) => {
 		return player.play();
 	}
 };
+
+function humanizeTime(ms) {
+	const temp = [];
+	const seconds = Math.floor((ms / 1000) % 60);
+	const minutes = Math.floor((ms / 1000 / 60) % 60);
+	const hours = Math.floor(ms / 1000 / 60 / 60);
+
+	if (hours > 0) temp.push(hours.toString().length === 1 ? `0${hours}` : hours);
+	temp.push(minutes.toString().length === 1 ? `0${minutes}` : minutes);
+	temp.push(seconds.toString().length === 1 ? `0${seconds}` : seconds);
+
+	return temp.join(":");
+}
 
 module.exports.help = {
 	topCommandName: "music",
