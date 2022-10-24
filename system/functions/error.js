@@ -9,7 +9,7 @@ module.exports = (interaction, text, { command, messageOptions = {}, embedOption
 		);
 	}
 
-	return interaction.reply({
+	return interaction[interaction.deferred ? "editReply" : "reply"]({
 		...messageOptions,
 		embeds: [new Embed(embedOptions).setTitle("❌ Ошибка").setDescription(text)],
 	});
