@@ -41,7 +41,7 @@ module.exports.run = async (interaction) => {
 			return { content: `Страница: \`${page} / ${pages.length}\``, embeds: [embed] };
 		},
 		messageSendFunction: (sendOptions) => interaction.reply(sendOptions),
-		messageEditFunction: (editOptions, message) => interaction.update(editOptions),
+		messageEditFunction: (editOptions) => interaction.editReply(editOptions),
 
 		totalPages: pages.length,
 		restrictToId: interaction.user.id,
