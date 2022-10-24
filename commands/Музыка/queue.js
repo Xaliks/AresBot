@@ -1,6 +1,7 @@
 const { ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 const Paginator = require("../../system/structures/Paginator");
+const emojis = require("../../data/emojis.json");
 
 module.exports.run = async (interaction) => {
 	const player = bot.player.players.get(interaction.guild.id);
@@ -12,30 +13,27 @@ module.exports.run = async (interaction) => {
 		});
 	}
 
-	const pages = bot.functions.chunk(player.queue, 10);
-	const embed = new Embed().setTitle("Очередь воспроизведения").setFooter({
-		text: `Всего треков: ${(player.queue.length || 0) + 1}
-Длительность: ${humanizeTime(
-			(Array.from(player.queue)
-				.map((track) => track.duration)
-				.reduce((duration1, duration2) => duration1 + duration2) || 0) +
-				player.queue.current.duration,
-		)}`,
-	});
+	let duration;
+	if (player.queue.current.isStream) duration = "Прямой эфир";
+	else {
+		duration = Array.from(player.queue)
+			.filter((track) => !track.isStream)
+			.map((track) => track.duration);
 
-	if (!pages.length) {
-		return interaction.reply({
-			embeds: [
-				embed.setDescription(
-					`> Сейчас играет: **[${player.queue.current.title}](${
-						player.queue.current.uri
-					})** — ${escapeMarkdown(player.queue.current.requester.username)}`,
-				),
-			],
-		});
+		if (!duration.length) duration = 0;
+		else duration = duration.reduce((duration1, duration2) => duration1 + duration2);
+
+		duration = humanizeTime(duration + player.queue.current.duration);
 	}
 
-	updateEmbed(pages[0], embed, 1, player);
+	const embed = new Embed().setTitle("Очередь воспроизведения").setFooter({
+		text: `Всего треков: ${(player.queue.length || 0) + 1}
+Длительность: ${duration}`,
+	});
+
+	const pages = bot.functions.chunk(player.queue, 10);
+
+	updateEmbed(pages?.[0] || [], embed, player);
 
 	const paginator = new Paginator({
 		sendOptions: {
@@ -44,7 +42,7 @@ module.exports.run = async (interaction) => {
 		},
 
 		pageSwitchFunction: async (page, interaction) => {
-			updateEmbed(pages.at(page - 1), embed, page, player);
+			updateEmbed(pages.at(page - 1), embed, player);
 
 			return { content: `Страница: \`${page} / ${pages.length}\``, embeds: [embed] };
 		},
@@ -60,24 +58,23 @@ module.exports.run = async (interaction) => {
 	return paginator.start();
 };
 
-function updateEmbed(page, embed, currentPage, player) {
-	embed.data.description = `> Сейчас играет: **[${player.queue.current.title}](${
-		player.queue.current.uri
-	})** — ${escapeMarkdown(player.queue.current.requester.username)}\n`;
+function updateEmbed(page, embed, player) {
+	embed.data.description = `> Сейчас играет: ${
+		player.queue.current.isStream
+			? emojis.status_streaming
+			: `**\` ${humanizeTime(player.queue.current.duration)} \`**`
+	} **[${player.queue.current.title}](${player.queue.current.uri})** — ${escapeMarkdown(
+		player.queue.current.requester.username,
+	)}\n`;
 
 	for (let i = 0; i < page.length; ++i) {
 		embed.data.description += "\n";
 
 		const track = page[i];
-		const place = Number(`${currentPage - 1}${i}`) + 1;
 
-		// **` 9  `**
-		if (`${place}`.length === 1) embed.data.description += `**\` ${place}  \`** `;
-		else embed.data.description += `**\` ${place} \`** `;
-
-		embed.data.description += `**[${track.title}](${track.uri})** — ${escapeMarkdown(
-			track.requester.username,
-		)}`;
+		embed.data.description += `${
+			track.isStream ? emojis.status_streaming : `**\` ${humanizeTime(track.duration)} \`**`
+		} **[${track.title}](${track.uri})** — ${escapeMarkdown(track.requester.username)}`;
 	}
 }
 
