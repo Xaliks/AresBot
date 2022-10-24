@@ -25,24 +25,26 @@ class Paginator {
 	async start() {
 		const now = Date.now();
 
+		const buttons = [
+			new ButtonBuilder()
+				.setEmoji("◀️")
+				.setStyle(ButtonStyle.Secondary)
+				.setDisabled(this.currentPage === 1)
+				.setCustomId(`left:${now}`),
+			new ButtonBuilder()
+				.setEmoji("▶️")
+				.setStyle(ButtonStyle.Secondary)
+				.setDisabled(this.totalPages === this.currentPage)
+				.setCustomId(`right:${now}`),
+		];
+
 		this.message = await this.messageSendFunction({
 			...this.sendOptions,
 			components: [
 				...(this.sendOptions?.components || []),
 				{
 					type: 1,
-					components: [
-						new ButtonBuilder()
-							.setEmoji("◀️")
-							.setStyle(ButtonStyle.Secondary)
-							.setDisabled(this.currentPage === 1)
-							.setCustomId(`left:${now}`),
-						new ButtonBuilder()
-							.setEmoji("▶️")
-							.setStyle(ButtonStyle.Secondary)
-							.setDisabled(this.totalPages === this.currentPage)
-							.setCustomId(`right:${now}`),
-					],
+					components: buttons,
 				},
 			],
 		});
@@ -59,21 +61,32 @@ class Paginator {
 				);
 			}
 
+			if (!buttons.some((button) => button.data.custom_id === interaction.customId)) return;
+
 			await interaction.deferUpdate();
 
 			if (interaction.customId === `left:${now}`) --this.currentPage;
 			if (interaction.customId === `right:${now}`) ++this.currentPage;
 
-			const editOptions = await this.pageSwitchFunction(this.currentPage, interaction.message);
+			const editOptions = await this.pageSwitchFunction(this.currentPage, interaction);
+			if (!editOptions) return;
 
-			interaction.message.components.at(-1).components[0].data.disabled = this.currentPage === 1;
-			// eslint-disable-next-line prettier/prettier
-			interaction.message.components.at(-1).components[1].data.disabled = this.currentPage === this.totalPages;
+			buttons[0].setDisabled(this.currentPage === 1);
+			buttons[1].setDisabled(this.currentPage === this.totalPages);
 
-			this.message = await this.messageEditFunction({
-				...editOptions,
-				components: interaction.message.components,
-			});
+			this.message = await this.messageEditFunction(
+				{
+					...editOptions,
+					components: [
+						...(editOptions.components || []),
+						{
+							type: 1,
+							components: buttons,
+						},
+					],
+				},
+				this.message,
+			);
 		});
 
 		collector.on("end", async () => {
@@ -89,7 +102,7 @@ class Paginator {
 			message.components.at(-1).components[0].data.disabled = true;
 			message.components.at(-1).components[1].data.disabled = true;
 
-			this.messageEditFunction({ components: message.components });
+			this.messageEditFunction({ components: message.components }, message);
 		});
 
 		return this.message;
