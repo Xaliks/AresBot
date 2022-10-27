@@ -3,7 +3,7 @@ const { ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.j
 module.exports.run = async (interaction) => {
 	await interaction.deferReply();
 
-	const query = interaction.options.getString("название");
+	const query = interaction.options.getString("запрос");
 
 	if (!interaction.member.voice.channel) {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", {
@@ -99,11 +99,10 @@ module.exports.help = {
 	type: ApplicationCommandOptionType.Subcommand,
 	options: [
 		{
-			name: "название",
-			description: "Название трека",
+			name: "запрос",
+			description: "Поиск трека",
 			type: ApplicationCommandOptionType.String,
 			required: true,
-			maxLength: 100,
 		},
 	],
 

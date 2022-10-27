@@ -7,6 +7,7 @@ const { readdirSync } = require("node:fs");
 const { PrismaClient } = require("@prisma/client");
 const { Manager } = require("erela.js");
 const { lavalinkNodes } = require("./config.json");
+const { YandexMusic } = require("./system/structures/YandexMusicPlugin");
 const Logger = require("./system/structures/Logger");
 
 Number.prototype.random = (min, max) => {
@@ -41,6 +42,7 @@ global.bot = new Client({
 	failIfNotExists: false,
 });
 global.bot.player = new Manager({
+	plugins: [new YandexMusic()],
 	nodes: lavalinkNodes,
 	send(id, payload) {
 		const guild = global.bot.guilds.cache.get(id);
