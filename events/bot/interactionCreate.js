@@ -1,6 +1,7 @@
 const { existsSync } = require("node:fs");
 const { CommandInteraction } = require("discord.js");
 const Logger = require("../../system/structures/Logger");
+const permissions = require("../../data/permissions");
 
 module.exports = async (interaction) => {
 	if (interaction.member && !interaction.member.cache) {
@@ -36,6 +37,23 @@ module.exports = async (interaction) => {
 
 		bot.timestamps.set(`${name}_${interaction.user.id}`, Date.now());
 
+		// ------ Проверка прав ------
+		const requiredPerms = command.help.defaultMemberPermissions
+			? command.help.defaultMemberPermissions.filter(
+					(perm) => !interaction.member.permissions.has(perm),
+			  )
+			: [];
+		if (
+			!interaction.member.permissions.has(permissions.Flags.Administrator) &&
+			requiredPerms.length
+		) {
+			return bot.functions.error(
+				interaction,
+				`Вы должны иметь следующие права, чтобы использовать данную команду:
+> ${requiredPerms.map((perm) => `**\`${permissions[perm]}\`**`).join(" / ")}`,
+				{ messageOptions: { ephemeral: true } },
+			);
+		}
 		try {
 			await command.run(interaction);
 		} catch (error) {
