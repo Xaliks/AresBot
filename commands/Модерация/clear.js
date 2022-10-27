@@ -33,7 +33,7 @@ module.exports.help = {
 	name: "clear",
 	description: "Очистить сообщения в текущем канале",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "сообщения",
 			description: "Количество сообщений для удаления",

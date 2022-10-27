@@ -48,7 +48,7 @@ module.exports.help = {
 	name: "case",
 	description: "Нарушения пользователя",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "номер",
 			description: "Номер нарушения",

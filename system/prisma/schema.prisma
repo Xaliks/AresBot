@@ -24,14 +24,14 @@ model Punishment {
 }
 
 model VoiceMember {
-  id          String @id @default(auto()) @map("_id") @db.ObjectId
-  memberId    String @map("member_id") @unique
-  name        String
-  userLimit   Int    @default(0)
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  memberId  String @unique @map("member_id")
+  name      String
+  userLimit Int    @default(0)
 }
 
 model VoiceChannel {
-  id        String  @id @default(auto()) @map("_id") @db.ObjectId
-  ownerId   String  @map("owner_id")
-  channelId String  @map("channel_id") @unique
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId   String @map("owner_id")
+  channelId String @unique @map("channel_id")
 }

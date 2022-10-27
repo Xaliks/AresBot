@@ -35,7 +35,7 @@ module.exports.help = {
 	name: "warn",
 	description: "Выдать предупреждение участнику",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "участник",
 			description: "Участник",

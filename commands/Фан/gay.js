@@ -31,7 +31,7 @@ module.exports.help = {
 	name: "gay",
 	description: "Гей машина (Шутка)",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "участник",
 			description: "Участник",

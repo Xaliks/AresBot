@@ -67,7 +67,7 @@ module.exports.help = {
 	name: "ban",
 	description: "забанить пользователя",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "пользователь",
 			description: "Пользователь",

@@ -27,7 +27,7 @@ module.exports.help = {
 	name: "112",
 	description: "Вызвать модераторов",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "причина",
 			description: "Причина вызова",

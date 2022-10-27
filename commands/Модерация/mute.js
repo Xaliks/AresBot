@@ -53,7 +53,7 @@ module.exports.help = {
 	name: "mute",
 	description: "Замутить участника",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "участник",
 			description: "Участник",

@@ -70,7 +70,7 @@ module.exports.help = {
 	name: "hack",
 	description: "Взлом участников сервера (Шутка)",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "участник",
 			description: "Участник, которого нужно взломать",

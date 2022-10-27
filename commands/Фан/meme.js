@@ -37,7 +37,7 @@ module.exports.help = {
 	name: "meme",
 	description: "Рандомный мем",
 	type: ApplicationCommandType.ChatInput,
-	
+
 	cooldown: 10000, // 10 сек
 	category: "Фан",
 };

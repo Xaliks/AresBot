@@ -44,7 +44,7 @@ module.exports.help = {
 	name: "8ball",
 	description: "Хрустальный шар, который отвечает на вопросы",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "вопрос",
 			description: "Вопрос",

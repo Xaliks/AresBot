@@ -23,14 +23,20 @@ module.exports.run = async (interaction) => {
 		return bot.functions.error(
 			interaction,
 			"Вы используете недопустимый ник! Используйте **только** латинские символы!",
-			{ command: this, messageOptions: { ephemeral: true } },
+			{
+				command: this,
+				messageOptions: { ephemeral: true },
+			},
 		);
 	}
 	if (!screenshot.height || !screenshot.width) {
 		return bot.functions.error(
 			interaction,
 			"Вы указали не **скриншот**, или такой формат картинки не поддерживается!",
-			{ command: this, messageOptions: { ephemeral: true } },
+			{
+				command: this,
+				messageOptions: { ephemeral: true },
+			},
 		);
 	}
 
@@ -79,7 +85,7 @@ module.exports.help = {
 	name: "getrole",
 	description: "Получить роль с вашим донатом на сервере",
 	type: ApplicationCommandType.ChatInput,
-		options: [
+	options: [
 		{
 			name: "никнейм",
 			description: "Ваш никнейм",
