@@ -37,7 +37,7 @@ module.exports.run = async (interaction) => {
 
 	const paginator = new Paginator({
 		sendOptions: {
-			content: `Страница: \`1 / ${pages.length}\``,
+			content: `Страница: \`1 / ${pages.length || 1}\``,
 			embeds: [embed],
 		},
 
