@@ -40,7 +40,15 @@ module.exports.run = async (interaction) => {
 		);
 	}
 
-	await interaction.member.roles.add("1002671325669761105");
+	if (!interaction.member.roles.cache.has("1002671325669761105")) {
+		interaction.member._roles.push("1002671325669761105");
+	}
+	await interaction.member.edit({
+		nick: null,
+		roles: interaction.member._roles.filter(
+			(roleId) => !this.help.options[1].choices.map((role) => role.value).includes(roleId),
+		),
+	});
 	await interaction.guild.channels.cache.get("1002658016681807952").send({
 		content: `<@741715469022658591>\nПринимаем заявку от ${interaction.user}?`,
 		embeds: [
