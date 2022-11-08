@@ -3,6 +3,7 @@ const {
 	ApplicationCommandOptionType,
 	escapeMarkdown,
 } = require("discord.js");
+const _ = require("underscore");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -29,7 +30,7 @@ module.exports.run = async (interaction) => {
 
 	const percents = [10, 20, 25, 30, 50, 66, 70, 90, 95, 100];
 	for (let i = 0; i < percents.length; i++) {
-		const randomNumber = Number.prototype.random(0, 10);
+		const randomNumber = _.random(10);
 
 		if (randomNumber === 0) {
 			await bot.functions.sleep(1000);

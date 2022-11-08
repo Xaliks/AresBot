@@ -3,6 +3,7 @@ const {
 	ApplicationCommandOptionType,
 	escapeMarkdown,
 } = require("discord.js");
+const _ = require("underscore");
 const Embed = require("../../system/structures/Embed");
 const answers = [
 	"Да.",
@@ -35,7 +36,7 @@ module.exports.run = async (interaction) => {
 					"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/8-Ball_Pool.svg/1024px-8-Ball_Pool.svg.png",
 				)
 				.setDescription(escapeMarkdown(question))
-				.addField({ name: "Ответ", value: answers.random() }),
+				.addField({ name: "Ответ", value: answers[_.random(answers.length - 1)] }),
 		],
 	});
 };

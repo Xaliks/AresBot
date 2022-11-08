@@ -1,10 +1,11 @@
 const { ApplicationCommandType } = require("discord.js");
 const { fetch } = require("undici");
+const _ = require("underscore");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
-	const { result: memes } = await fetch(
-		`https://api.dtf.ru/v1.9/user/64966/entries?offset=${Number.prototype.random(0, 500)}`,
+	const { result } = await fetch(
+		`https://api.dtf.ru/v1.9/user/64966/entries?offset=${_.random(500)}`,
 		{
 			headers: {
 				"X-Device-Token": process.env.DTF_API_KEY,
@@ -12,9 +13,10 @@ module.exports.run = async (interaction) => {
 		},
 	).then((data) => data.json());
 
-	const meme = memes
-		.filter((meme) => meme.type === 1 && meme.cover && meme.blocks?.[0].data.items?.length === 1)
-		.random();
+	const memes = result.filter(
+		(meme) => meme.type === 1 && meme.cover && meme.blocks?.[0].data.items?.length === 1,
+	);
+	const meme = memes[_.random(memes.length - 1)];
 
 	const embed = new Embed()
 		.setAuthor({
@@ -38,6 +40,6 @@ module.exports.help = {
 	description: "Рандомный мем",
 	type: ApplicationCommandType.ChatInput,
 
-	cooldown: 10000, // 10 сек
+	cooldown: 5000, // 5 сек
 	category: "Фан",
 };

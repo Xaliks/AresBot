@@ -1,4 +1,5 @@
 const { ApplicationCommandType, ApplicationCommandOptionType } = require("discord.js");
+const _ = require("underscore");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -22,7 +23,7 @@ module.exports.run = async (interaction) => {
 			new Embed()
 				.setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL() })
 				.setTitle("Гей-машина")
-				.setDescription(`${member} на ${Number.prototype.random(0, 100)}% гей :rainbow_flag:`),
+				.setDescription(`${member} на ${_.random(100)}% гей :rainbow_flag:`),
 		],
 	});
 };
