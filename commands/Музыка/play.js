@@ -50,6 +50,12 @@ module.exports.run = async (interaction) => {
 	player.connect();
 
 	const search = await bot.player.search(query, interaction.user);
+	if (search.loadType === "NO_MATCHES") {
+		return interaction.editReply({
+			content: "` ❔ ` Ничего не удалось найти!",
+		});
+	}
+
 	if (search.loadType === "PLAYLIST_LOADED") {
 		for (const track of search.tracks) {
 			player.queue.add(track);
@@ -106,5 +112,6 @@ module.exports.help = {
 		},
 	],
 
+	cooldown: 3000, // 3 сек
 	category: "Музыка",
 };

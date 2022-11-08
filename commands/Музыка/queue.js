@@ -33,7 +33,7 @@ module.exports.run = async (interaction) => {
 
 	const pages = bot.functions.chunk(player.queue, 10);
 
-	updateEmbed(pages?.[0] || [], embed, player);
+	updateEmbed(pages?.[0] || [], embed, 1, player);
 
 	const paginator = new Paginator({
 		sendOptions: {
@@ -42,7 +42,7 @@ module.exports.run = async (interaction) => {
 		},
 
 		pageSwitchFunction: async (page, interaction) => {
-			updateEmbed(pages.at(page - 1), embed, player);
+			updateEmbed(pages.at(page - 1), embed, page, player);
 
 			return { content: `Страница: \`${page} / ${pages.length}\``, embeds: [embed] };
 		},
@@ -58,7 +58,7 @@ module.exports.run = async (interaction) => {
 	return paginator.start();
 };
 
-function updateEmbed(page, embed, player) {
+function updateEmbed(page, embed, currentPage, player) {
 	embed.data.description = `> Сейчас играет: ${
 		player.queue.current.isStream
 			? emojis.status_streaming
@@ -70,9 +70,10 @@ function updateEmbed(page, embed, player) {
 	for (let i = 0; i < page.length; ++i) {
 		embed.data.description += "\n";
 
+		const place = Number(`${currentPage - 1}${i}`) + 1;
 		const track = page[i];
 
-		embed.data.description += `${
+		embed.data.description += `${place}. ${
 			track.isStream ? emojis.status_streaming : `**\` ${humanizeTime(track.duration)} \`**`
 		} **[${track.title}](${track.uri})** — ${escapeMarkdown(track.requester.username)}`;
 	}
