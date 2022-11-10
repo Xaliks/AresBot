@@ -2,7 +2,7 @@ const { ApplicationCommandOptionType } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const volume = interaction.options.getInteger("громкость");
-	const player = bot.player.players.get(interaction.guild.id);
+	const player = bot.player.get(interaction.guild.id);
 
 	if (!player) {
 		return bot.functions.error(interaction, "Сейчас ничего не играет!", {

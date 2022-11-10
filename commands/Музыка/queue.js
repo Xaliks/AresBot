@@ -4,7 +4,7 @@ const Paginator = require("../../system/structures/Paginator");
 const emojis = require("../../data/emojis.json");
 
 module.exports.run = async (interaction) => {
-	const player = bot.player.players.get(interaction.guild.id);
+	const player = bot.player.get(interaction.guild.id);
 
 	if (!player) {
 		return bot.functions.error(interaction, "Сейчас ничего не играет!", {

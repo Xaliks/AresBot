@@ -2,7 +2,7 @@ const Embed = require("../../system/structures/Embed");
 
 module.exports = (payload) => {
 	if (payload.op === "playerUpdate" && payload.state.position) {
-		const player = bot.player.players.get(payload.guildId);
+		const player = bot.player.get(payload.guildId);
 		if (!player) return;
 
 		const voiceChannel = bot.channels.cache.get(player.voiceChannel);
@@ -41,7 +41,7 @@ module.exports = (payload) => {
 	}
 
 	if (payload.type === "TrackEndEvent") {
-		const player = bot.player.players.get(payload.guildId);
+		const player = bot.player.get(payload.guildId);
 
 		return player?.message.delete().catch(() => null);
 	}
