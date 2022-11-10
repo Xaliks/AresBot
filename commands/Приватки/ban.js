@@ -44,8 +44,18 @@ module.exports.run = async (interaction) => {
 			messageOptions: { ephemeral: true },
 		});
 	}
+	if (!member.manageable) {
+		return bot.functions.error(
+			interaction,
+			"Я не могу забанить этого участника! У меня нет прав!",
+			{
+				command: this,
+				messageOptions: { ephemeral: true },
+			},
+		);
+	}
 
-	if (interaction.member.voice.channelId === member.voice.channelId) {
+	if (ban && interaction.member.voice.channelId === member.voice.channelId) {
 		member.voice.disconnect();
 	}
 
