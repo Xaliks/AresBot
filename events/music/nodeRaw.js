@@ -18,6 +18,8 @@ module.exports = (payload) => {
 		}
 
 		const track = player.queue.current;
+		const emojis = ["▶️"];
+		if (player.trackRepeat) emojis.push("🔂");
 
 		const embed = new Embed()
 			.setThumbnail(track.displayThumbnail("hqdefault"))
@@ -34,7 +36,7 @@ module.exports = (payload) => {
 
 		player.message
 			.edit({
-				content: "` ▶️ ` Сейчас играет:",
+				content: `${emojis.map((emoji) => `\` ${emoji} \``).join(" ")} Сейчас играет:`,
 				embeds: [embed],
 			})
 			.catch(() => null);

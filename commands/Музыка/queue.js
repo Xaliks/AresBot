@@ -26,7 +26,9 @@ module.exports.run = async (interaction) => {
 		duration = humanizeTime(duration + player.queue.current.duration);
 	}
 
-	const embed = new Embed().setTitle("Очередь воспроизведения").setFooter({
+	const emojis = [];
+	if (player.queueRepeat) emojis.push("🔁");
+	const embed = new Embed().setTitle(`${emojis.join(" ")} Очередь воспроизведения`).setFooter({
 		text: `Всего треков: ${(player.queue.length || 0) + 1}
 Длительность: ${duration}`,
 	});
