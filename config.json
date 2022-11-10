@@ -1,12 +1,6 @@
 {
 	"lavalinkNodes": [
 		{
-			"identifier": "1",
-			"host": "sandra.lemehost.com",
-			"port": 9343,
-			"password": "g9X3HS23vpywBjC"
-		},
-		{
 			"identifier": "2",
 			"host": "lavalink.oops.wtf",
 			"port": 433,
