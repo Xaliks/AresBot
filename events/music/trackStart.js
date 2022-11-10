@@ -7,7 +7,7 @@ module.exports = async (player, track) => {
 		content: "` ▶️ ` Сейчас играет:",
 		embeds: [
 			new Embed()
-				.setThumbnail(track.displayThumbnail("maxresdefault"))
+				.setThumbnail(track.displayThumbnail("hqdefault"))
 				.setAuthor({ name: track.author })
 				.setTitle(track.title)
 				.setURL(track.uri)

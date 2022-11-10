@@ -49,11 +49,9 @@ class YandexMusic extends Plugin {
 	}
 
 	async search(query, requester) {
-		query = query.query || query;
-
 		// Это трек?
 		if (TRACK_REGEX.test(query)) {
-			const [, albumId, trackId] = query.match(TRACK_REGEX);
+			const [, , trackId] = query.match(TRACK_REGEX);
 
 			const trackInfo = await this.api.getSingleTrack(trackId);
 			const track = await this.buildTrack(query, trackInfo, requester);
