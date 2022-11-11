@@ -45,14 +45,10 @@ module.exports.run = async (interaction) => {
 		});
 	}
 	if (!member.manageable) {
-		return bot.functions.error(
-			interaction,
-			"Я не могу забанить этого участника! У меня нет прав!",
-			{
-				command: this,
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.error(interaction, "Я не могу забанить этого участника! У меня нет прав!", {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
 	}
 
 	if (ban && interaction.member.voice.channelId === member.voice.channelId) {

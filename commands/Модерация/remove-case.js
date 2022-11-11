@@ -30,18 +30,14 @@ module.exports.run = async (interaction) => {
 			content: "Вы действительно хотите удалить нарушение?",
 			embeds: [
 				new Embed()
-					.setColor(
-						[Colors.Orange, Colors.Red, "e66400", null, Colors.Green, Colors.Green][
-							punishment.type
-						],
-					)
+					.setColor([Colors.Orange, Colors.Red, "e66400", null, Colors.Green, Colors.Green][punishment.type])
 					.setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
 					.setTitle(["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punishment.type])
 					.setDescription(
 						`Модератор: **${escapeMarkdown(moderator.tag)}**
-Время: ${
-							punishment.duration ? `\`${bot.functions.time(punishment.duration)}\` / ` : ""
-						}<t:${parseInt(punishment.date / 1000)}:R>
+Время: ${punishment.duration ? `\`${bot.functions.time(punishment.duration)}\` / ` : ""}<t:${parseInt(
+							punishment.date / 1000,
+						)}:R>
 \`\`\` ${escapeCodeBlock(punishment.reason || "Причина не указана")} \`\`\``,
 					)
 					.setFooter({ text: `Нарушение ${punishment.caseId}` })

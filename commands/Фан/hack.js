@@ -1,8 +1,4 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	escapeMarkdown,
-} = require("discord.js");
+const { ApplicationCommandType, ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
 const _ = require("underscore");
 const Embed = require("../../system/structures/Embed");
 

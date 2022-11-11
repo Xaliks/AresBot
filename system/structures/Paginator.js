@@ -52,13 +52,9 @@ class Paginator {
 		const collector = this.message.createMessageComponentCollector({ time: this.collectTime });
 		collector.on("collect", async (interaction) => {
 			if (this.restrictToId && this.restrictToId !== interaction.user.id) {
-				return error(
-					interaction,
-					"Вы должны самостоятельно запустить эту команду, чтобы взаимодействовать с ней!",
-					{
-						messageOptions: { ephemeral: true },
-					},
-				);
+				return error(interaction, "Вы должны самостоятельно запустить эту команду, чтобы взаимодействовать с ней!", {
+					messageOptions: { ephemeral: true },
+				});
 			}
 
 			if (!buttons.some((button) => button.data.custom_id === interaction.customId)) return;

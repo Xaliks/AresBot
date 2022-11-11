@@ -9,9 +9,7 @@ module.exports = async (member) => {
 				.setThumbnail(member.user.displayAvatarURL({ size: 4096 }))
 				.setColor(Colors.Green)
 				.setFooter({ text: `Участников на сервере: ${member.guild.memberCount}` })
-				.setDescription(
-					`Аккаунт создан: **<t:${parseInt(member.user.createdTimestamp / 1000)}:R>**`,
-				)
+				.setDescription(`Аккаунт создан: **<t:${parseInt(member.user.createdTimestamp / 1000)}:R>**`)
 				.addFields([
 					{
 						name: "Участник",

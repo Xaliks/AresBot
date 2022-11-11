@@ -25,20 +25,14 @@ module.exports.run = async (interaction) => {
 		);
 	}
 	if (
-		!interaction.member.voice.channel
-			.permissionsFor(interaction.guild.members.me)
-			.has(PermissionFlagsBits.Connect) ||
+		!interaction.member.voice.channel.permissionsFor(interaction.guild.members.me).has(PermissionFlagsBits.Connect) ||
 		(interaction.member.voice.channel.userLimit &&
 			interaction.member.voice.channel.userLimit <= interaction.member.voice.channel.members.size)
 	) {
-		return bot.functions.error(
-			interaction,
-			`Я не могу зайти в канал <#${interaction.member.voice.channelId}>!`,
-			{
-				command: this,
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.error(interaction, `Я не могу зайти в канал <#${interaction.member.voice.channelId}>!`, {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
 	}
 
 	const player = bot.player.create({
@@ -76,11 +70,7 @@ module.exports.run = async (interaction) => {
 		});
 	}
 
-	if (
-		!player.playing &&
-		!player.paused &&
-		(!player.queue.size || player.queue.totalSize === search.tracks.length)
-	) {
+	if (!player.playing && !player.paused && (!player.queue.size || player.queue.totalSize === search.tracks.length)) {
 		return player.play();
 	}
 };

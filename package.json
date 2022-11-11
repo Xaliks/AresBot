@@ -1,31 +1,26 @@
 {
 	"scripts": {
-		"format": "prettier --write \"**/*.{js,json}\" && eslint . --ext .js --fix && npx prisma format",
+		"format": "eslint . --ext .js,.json --fix && npx prisma format && npx prisma generate",
 		"lint": "eslint . --ext .js"
 	},
 	"dependencies": {
-		"@prisma/client": "^4.3.0",
-		"discord.js": "^14.3.0",
+		"@prisma/client": "^4.6.1",
+		"discord.js": "^14.6.0",
 		"erela.js": "^2.4.0",
 		"lavaplayer-track-info": "^2.1.0",
-		"underscore": "^1.13.4",
+		"underscore": "^1.13.6",
 		"ym-api": "^1.2.1"
 	},
 	"devDependencies": {
-		"@casper124578/eslint-config": "^5.0.1",
-		"eslint": "^8.23.0",
+		"eslint": "^8.27.0",
+		"eslint-plugin-json": "^3.1.0",
+		"eslint-plugin-n": "^15.5.1",
+		"eslint-plugin-prettier": "^4.2.1",
+		"eslint-plugin-promise": "^6.1.1",
 		"prettier": "^2.7.1",
-		"prisma": "^4.3.0"
+		"prisma": "^4.6.1"
 	},
 	"prisma": {
 		"schema": "system/prisma/schema.prisma"
-	},
-	"prettier": {
-		"printWidth": 123,
-		"useTabs": true,
-		"tabWidth": 2,
-		"semi": true,
-		"singleQuote": false,
-		"trailingComma": "all"
 	}
 }

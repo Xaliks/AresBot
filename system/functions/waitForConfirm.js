@@ -3,12 +3,7 @@ const { ButtonBuilder, ButtonStyle } = require("discord.js");
 module.exports = (
 	sendFunction,
 	messageOptions,
-	{
-		collectorTime = 10000,
-		restrictToId,
-		confirmText = "Подтвердить действие",
-		cancelText = "Отменить действие",
-	} = {},
+	{ collectorTime = 10000, restrictToId, confirmText = "Подтвердить действие", cancelText = "Отменить действие" } = {},
 ) => {
 	return new Promise((resolve) => {
 		const now = Date.now();
@@ -19,14 +14,8 @@ module.exports = (
 				{
 					type: 1,
 					components: [
-						new ButtonBuilder()
-							.setStyle(ButtonStyle.Success)
-							.setLabel(confirmText)
-							.setCustomId(`confirm:${now}`),
-						new ButtonBuilder()
-							.setStyle(ButtonStyle.Danger)
-							.setLabel(cancelText)
-							.setCustomId(`cancel:${now}`),
+						new ButtonBuilder().setStyle(ButtonStyle.Success).setLabel(confirmText).setCustomId(`confirm:${now}`),
+						new ButtonBuilder().setStyle(ButtonStyle.Danger).setLabel(cancelText).setCustomId(`cancel:${now}`),
 					],
 				},
 			],

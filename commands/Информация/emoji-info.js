@@ -10,9 +10,7 @@ module.exports.run = async (interaction) => {
 
 	const discordEmoji = text.match(/<(a)?:(\w+):(\d{17,19})>/);
 	if (discordEmoji) {
-		const url = `https://cdn.discordapp.com/emojis/${discordEmoji[3]}.${
-			discordEmoji[1] ? "gif" : "png"
-		}`;
+		const url = `https://cdn.discordapp.com/emojis/${discordEmoji[3]}.${discordEmoji[1] ? "gif" : "png"}`;
 
 		embed.setTitle(discordEmoji[2]);
 		embed.setURL(url);

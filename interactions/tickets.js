@@ -37,10 +37,7 @@ module.exports = async (interaction) => {
 				{
 					type: 1,
 					components: [
-						new ButtonBuilder()
-							.setCustomId("tickets:close")
-							.setLabel("Закрыть тикет")
-							.setStyle(ButtonStyle.Danger),
+						new ButtonBuilder().setCustomId("tickets:close").setLabel("Закрыть тикет").setStyle(ButtonStyle.Danger),
 					],
 				},
 			],
@@ -51,10 +48,9 @@ module.exports = async (interaction) => {
 		const creator = bot.temp.findKey((value) => value === interaction.channelId);
 
 		if (
-			![
-				process.env.BOT_GUILD_ROLES_TICKETS_MINECRAFT,
-				process.env.BOT_GUILD_ROLES_TICKETS_DISCORD,
-			].some((id) => interaction.member._roles.includes(id))
+			![process.env.BOT_GUILD_ROLES_TICKETS_MINECRAFT, process.env.BOT_GUILD_ROLES_TICKETS_DISCORD].some((id) =>
+				interaction.member._roles.includes(id),
+			)
 		) {
 			return interaction.reply({ content: "Вы не можете закрыть тикет!", ephemeral: true });
 		}

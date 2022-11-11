@@ -12,9 +12,7 @@ module.exports.run = async (interaction) => {
 		const commands = fields.get(botCommand.help.category) || [];
 
 		const subCommands =
-			applicationCommand.options.filter(
-				(option) => option?.type === ApplicationCommandOptionType.Subcommand,
-			) || [];
+			applicationCommand.options.filter((option) => option?.type === ApplicationCommandOptionType.Subcommand) || [];
 
 		subCommands.forEach((subCommand) => {
 			const localCommand = bot.commands.get(`${applicationCommand.name}-${subCommand.name}`);
@@ -32,16 +30,14 @@ module.exports.run = async (interaction) => {
 
 	return interaction.reply({
 		embeds: [
-			new Embed()
-				.setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL() })
-				.addFields(
-					[...fields.entries()].map(([name, commands]) => {
-						return {
-							name,
-							value: commands.join(" "),
-						};
-					}),
-				),
+			new Embed().setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL() }).addFields(
+				[...fields.entries()].map(([name, commands]) => {
+					return {
+						name,
+						value: commands.join(" "),
+					};
+				}),
+			),
 		],
 	});
 };

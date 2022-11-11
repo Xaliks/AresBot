@@ -43,13 +43,9 @@ module.exports.run = async (interaction) => {
 			console.error(error);
 		})
 		.then(async (channel) => {
-			bot.functions.success(
-				interaction,
-				`Вы изменили лимит пользователей в приватке на \`${channel.userLimit}\`!`,
-				{
-					messageOptions: { ephemeral: true },
-				},
-			);
+			bot.functions.success(interaction, `Вы изменили лимит пользователей в приватке на \`${channel.userLimit}\`!`, {
+				messageOptions: { ephemeral: true },
+			});
 
 			await bot.database.voiceMember.upsert({
 				where: { memberId: interaction.user.id },

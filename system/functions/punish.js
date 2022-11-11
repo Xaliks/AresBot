@@ -51,9 +51,7 @@ module.exports = async (
 		if (duration) {
 			punishment.description += `! Разбан <t:${parseInt((Date.now() + duration) / 1000)}:R>`;
 			if (punishment.memberDescription) {
-				punishment.memberDescription += `! Разбан <t:${parseInt(
-					(Date.now() + duration) / 1000,
-				)}:R>`;
+				punishment.memberDescription += `! Разбан <t:${parseInt((Date.now() + duration) / 1000)}:R>`;
 			}
 
 			bot.functions.setTimeout(() => {
@@ -66,9 +64,7 @@ module.exports = async (
 							})
 							.setTitle("Авто-разбан")
 							.setDescription(
-								`**Участник**: ${member} (${escapeMarkdown(member.user?.tag || member.tag)} \`${
-									member.id
-								}\`)`,
+								`**Участник**: ${member} (${escapeMarkdown(member.user?.tag || member.tag)} \`${member.id}\`)`,
 							)
 							.setFooter({ text: String(punishment.id) })
 							.setColor(Colors.Green),
@@ -106,10 +102,7 @@ module.exports = async (
 	}
 
 	if (type === 3) {
-		member.timeout(
-			10000,
-			`Предупреждение от ${interaction.user.tag} — ${reason || "Причина не указана"}`,
-		);
+		member.timeout(10000, `Предупреждение от ${interaction.user.tag} — ${reason || "Причина не указана"}`);
 
 		punishment.description = `Участнику ${member} было выдано предупреждение!`;
 		punishment.memberDescription = "Вам выдали предупреждение!";
@@ -185,14 +178,8 @@ module.exports = async (
 				})
 				.setTitle(punishment.type)
 				.setDescription(
-					`**Участник**: ${member} (${escapeMarkdown(member.user?.tag ?? member.tag)} \`${
-						member.id
-					}\`)
-${
-	duration
-		? `**Длительность**: ${time(duration)} / <t:${parseInt((Date.now() + duration) / 1000)}:R>`
-		: ""
-}
+					`**Участник**: ${member} (${escapeMarkdown(member.user?.tag ?? member.tag)} \`${member.id}\`)
+${duration ? `**Длительность**: ${time(duration)} / <t:${parseInt((Date.now() + duration) / 1000)}:R>` : ""}
 ${reason ? `**Причина**: \`\`\` ${reason} \`\`\`` : ""}`,
 				)
 				.setFooter({ text: String(punishment.id) })

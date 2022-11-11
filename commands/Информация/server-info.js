@@ -30,9 +30,7 @@ module.exports.run = async (interaction) => {
 				.setTitle(interaction.guild.name)
 				.setDescription(
 					`${emojis.serverOwner} Владелец: **\`${owner ? owner.tag : "Не найден"}\`**
-${emojis.moderationLevel} Уровень верификации: **\`${
-						verificationLevels[interaction.guild.verificationLevel]
-					}\`**`,
+${emojis.moderationLevel} Уровень верификации: **\`${verificationLevels[interaction.guild.verificationLevel]}\`**`,
 				)
 				.addField(
 					`Участники [\`${Intl.NumberFormat("ru-RU").format(interaction.guild.memberCount)}\`]`,

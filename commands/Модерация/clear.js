@@ -1,8 +1,4 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	PermissionFlagsBits,
-} = require("discord.js");
+const { ApplicationCommandType, ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
 const emojis = require("../../data/emojis.json");
 
 module.exports.run = async (interaction) => {
@@ -23,9 +19,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	return interaction.channel.send({
-		content: `${interaction.user},\n> ${emojis.mark_success} Было успешно удалено \`${
-			clearCount - 1
-		}\` сообщений!`,
+		content: `${interaction.user},\n> ${emojis.mark_success} Было успешно удалено \`${clearCount - 1}\` сообщений!`,
 	});
 };
 

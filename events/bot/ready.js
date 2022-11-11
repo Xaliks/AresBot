@@ -1,10 +1,4 @@
-const {
-	ApplicationCommandType,
-	Routes,
-	Colors,
-	escapeMarkdown,
-	ApplicationCommand,
-} = require("discord.js");
+const { ApplicationCommandType, Routes, Colors, escapeMarkdown, ApplicationCommand } = require("discord.js");
 const _ = require("underscore");
 const { readdirSync } = require("node:fs");
 const Embed = require("../../system/structures/Embed");
@@ -41,9 +35,7 @@ module.exports = async (client) => {
 						})
 						.setTitle("Авто-разбан")
 						.setDescription(
-							`**Участник**: ${guildBan.user} (${escapeMarkdown(guildBan.user.tag)} \`${
-								guildBan.user.id
-							}\`)`,
+							`**Участник**: ${guildBan.user} (${escapeMarkdown(guildBan.user.tag)} \`${guildBan.user.id}\`)`,
 						)
 						.setFooter({ text: String(punishment.caseId) })
 						.setColor(Colors.Green),
@@ -71,10 +63,7 @@ module.exports = async (client) => {
 					options: [],
 				};
 
-				bot.commands.set(
-					`${interaction.help.topCommandName}-${interaction.help.name}`,
-					interaction,
-				);
+				bot.commands.set(`${interaction.help.topCommandName}-${interaction.help.name}`, interaction);
 
 				Logger.log(
 					`COMMANDS / ${category} / ${topCommand.name}`,
@@ -93,10 +82,7 @@ module.exports = async (client) => {
 					await bot.application.commands.create(interaction.help);
 				}
 
-				Logger.log(
-					`COMMANDS / ${category}`,
-					`Загружена команда ${Logger.color([36, 39])(interaction.help.name)}`,
-				);
+				Logger.log(`COMMANDS / ${category}`, `Загружена команда ${Logger.color([36, 39])(interaction.help.name)}`);
 			}
 		}
 	}

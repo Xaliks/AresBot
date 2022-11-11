@@ -2,17 +2,11 @@ const { Colors, escapeMarkdown } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports = (oldMessage, message) => {
-	if (
-		oldMessage.content === message.content &&
-		!message.attachments.size &&
-		!message.stickers.size
-	) {
+	if (oldMessage.content === message.content && !message.attachments.size && !message.stickers.size) {
 		return;
 	}
 	if (message.author.bot) return;
-	if (
-		!["690122364834545666", "951927272003231854", "690170378365960226"].includes(message.channel.id)
-	) {
+	if (!["690122364834545666", "951927272003231854", "690170378365960226"].includes(message.channel.id)) {
 		return;
 	}
 
@@ -38,30 +32,22 @@ module.exports = (oldMessage, message) => {
 				.addFields([
 					{
 						name: "До",
-						value: `\`\`\`${
-							oldMessage.content.replace(/`+/g, "").slice(0, 1000).trim() || "Нет контента"
-						}\`\`\``,
+						value: `\`\`\`${oldMessage.content.replace(/`+/g, "").slice(0, 1000).trim() || "Нет контента"}\`\`\``,
 						inline: false,
 					},
 					{
 						name: "После",
-						value: `\`\`\`${
-							message.content.replace(/`+/g, "").slice(0, 1000).trim() || "Нет контента"
-						}\`\`\``,
+						value: `\`\`\`${message.content.replace(/`+/g, "").slice(0, 1000).trim() || "Нет контента"}\`\`\``,
 						inline: false,
 					},
 					{
 						name: "Участник",
-						value: `${message.author} (**${escapeMarkdown(message.author.tag)}** - \`${
-							message.author.id
-						}\`)`,
+						value: `${message.author} (**${escapeMarkdown(message.author.tag)}** - \`${message.author.id}\`)`,
 						inline: false,
 					},
 					{
 						name: "Канал",
-						value: `${message.channel} (**${escapeMarkdown(message.channel.name)}** - \`${
-							message.channel.id
-						}\`)`,
+						value: `${message.channel} (**${escapeMarkdown(message.channel.name)}** - \`${message.channel.id}\`)`,
 						inline: false,
 					},
 					{

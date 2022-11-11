@@ -18,9 +18,7 @@ module.exports = (oldMember, newMember) => {
 					.addFields([
 						{
 							name: "Участник",
-							value: `${newMember} (**${escapeMarkdown(newMember.user.tag)}** - \`${
-								newMember.id
-							}\`)`,
+							value: `${newMember} (**${escapeMarkdown(newMember.user.tag)}** - \`${newMember.id}\`)`,
 							inline: false,
 						},
 					]),
@@ -43,9 +41,7 @@ module.exports = (oldMember, newMember) => {
 					.addFields([
 						{
 							name: "Участник",
-							value: `${newMember} (**${escapeMarkdown(newMember.user.tag)}** - \`${
-								newMember.id
-							}\`)`,
+							value: `${newMember} (**${escapeMarkdown(newMember.user.tag)}** - \`${newMember.id}\`)`,
 							inline: false,
 						},
 					]),

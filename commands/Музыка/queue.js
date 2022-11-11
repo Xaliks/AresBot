@@ -43,7 +43,7 @@ module.exports.run = async (interaction) => {
 			embeds: [embed],
 		},
 
-		pageSwitchFunction: async (page, interaction) => {
+		pageSwitchFunction: async (page) => {
 			updateEmbed(pages.at(page - 1), embed, page, player);
 
 			return { content: `Страница: \`${page} / ${pages.length}\``, embeds: [embed] };
@@ -62,9 +62,7 @@ module.exports.run = async (interaction) => {
 
 function updateEmbed(page, embed, currentPage, player) {
 	embed.data.description = `> Сейчас играет: ${
-		player.queue.current.isStream
-			? emojis.status_streaming
-			: `**\` ${humanizeTime(player.queue.current.duration)} \`**`
+		player.queue.current.isStream ? emojis.status_streaming : `**\` ${humanizeTime(player.queue.current.duration)} \`**`
 	} **[${player.queue.current.title}](${player.queue.current.uri})** — ${escapeMarkdown(
 		player.queue.current.requester.username,
 	)}\n`;

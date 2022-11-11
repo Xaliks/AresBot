@@ -11,20 +11,16 @@ module.exports.run = async (interaction) => {
 				.addFields([
 					{
 						name: "Система",
-						value: `> ЦП: **${os.cpus()[0].model}** (${bot.functions.plural(os.cpus().length, [
-							"ядро",
-							"ядра",
-							"ядер",
-						])})
+						value: `> ЦП: **${os.cpus()[0].model}** (${bot.functions.plural(os.cpus().length, ["ядро", "ядра", "ядер"])})
 > Использование ОЗУ: **\`${(process.memoryUsage().rss / 1048576).toFixed(1)} MB\`**
 > Время работы: **<t:${parseInt((Date.now() - bot.uptime) / 1000)}:R>**`,
 						inline: false,
 					},
 					{
 						name: "Бот",
-						value: `> Пинг | Ответ от Discord: **\`${
-							Date.now() - interaction.createdTimestamp
-						} мс.\`** | **\`${bot.ws.ping} мс.\`**
+						value: `> Пинг | Ответ от Discord: **\`${Date.now() - interaction.createdTimestamp} мс.\`** | **\`${
+							bot.ws.ping
+						} мс.\`**
 > Кол-во команд: **\`${bot.commands.size}\`**`,
 						inline: false,
 					},

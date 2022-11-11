@@ -18,14 +18,10 @@ module.exports.run = async (interaction) => {
 		});
 	}
 	if (duration === null) {
-		return bot.functions.error(
-			interaction,
-			"Введите правильное время!\nПример: `1d`, `30мин`, `10 часов`",
-			{
-				command: this,
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.error(interaction, "Введите правильное время!\nПример: `1d`, `30мин`, `10 часов`", {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
 	}
 
 	const guildBans = await bot.guilds.cache.get(process.env.BOT_GUILD).bans.fetch({ cache: true });

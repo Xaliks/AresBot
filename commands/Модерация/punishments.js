@@ -10,9 +10,7 @@ module.exports.run = async (interaction) => {
 	if (!Punishments.length) {
 		return bot.functions.error(
 			interaction,
-			`У ${
-				user.userId === interaction.user.id ? "вас" : "данного участника"
-			} отсутствуют нарушения!`,
+			`У ${user.userId === interaction.user.id ? "вас" : "данного участника"} отсутствуют нарушения!`,
 			{
 				command: this,
 				messageOptions: { ephemeral: true },
@@ -20,13 +18,11 @@ module.exports.run = async (interaction) => {
 		);
 	}
 
-	const embed = new Embed()
-		.setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
-		.setFooter({
-			text: `Мутов: ${Punishments.filter((punish) => punish.type === 0).length}  •  Банов: ${
-				Punishments.filter((punish) => punish.type === 1).length
-			}`,
-		});
+	const embed = new Embed().setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() }).setFooter({
+		text: `Мутов: ${Punishments.filter((punish) => punish.type === 0).length}  •  Банов: ${
+			Punishments.filter((punish) => punish.type === 1).length
+		}`,
+	});
 
 	await updateEmbed(pages[0], embed);
 
@@ -36,7 +32,7 @@ module.exports.run = async (interaction) => {
 			embeds: [embed],
 		},
 
-		pageSwitchFunction: async (page, message) => {
+		pageSwitchFunction: async (page) => {
 			await updateEmbed(pages.at(page - 1), embed);
 
 			return { content: `Страница: \`${page} / ${pages.length}\``, embeds: [embed] };
@@ -59,9 +55,7 @@ async function updateEmbed(page, embed) {
 		const moderator = await bot.users.fetch(punish.moderatorId).catch(() => null);
 
 		const field = {
-			name: `${punish.caseId} - ${
-				["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punish.type]
-			}`,
+			name: `${punish.caseId} - ${["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punish.type]}`,
 			value: `Модератор: **\`${moderator?.tag || "НЕИЗВЕСТНО"}\`**`,
 		};
 

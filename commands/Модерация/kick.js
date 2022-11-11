@@ -1,8 +1,4 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	PermissionFlagsBits,
-} = require("discord.js");
+const { ApplicationCommandType, ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const member = interaction.options.getMember("участник");

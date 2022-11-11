@@ -28,9 +28,7 @@ module.exports = async (interaction) => {
 			return bot.functions.error(
 				interaction,
 				`Данная команда имеет задержку!
-Используйте её повторно **<t:${parseInt(
-					(Date.now() + (cooldown - (Date.now() - timestamp))) / 1000,
-				)}:R>**`,
+Используйте её повторно **<t:${parseInt((Date.now() + (cooldown - (Date.now() - timestamp))) / 1000)}:R>**`,
 				{ messageOptions: { ephemeral: true } },
 			);
 		}
@@ -39,14 +37,9 @@ module.exports = async (interaction) => {
 
 		// ------ Проверка прав ------
 		const requiredPerms = command.help.defaultMemberPermissions
-			? command.help.defaultMemberPermissions.filter(
-					(perm) => !interaction.member.permissions.has(perm),
-			  )
+			? command.help.defaultMemberPermissions.filter((perm) => !interaction.member.permissions.has(perm))
 			: [];
-		if (
-			!interaction.member.permissions.has(permissions.Flags.Administrator) &&
-			requiredPerms.length
-		) {
+		if (!interaction.member.permissions.has(permissions.Flags.Administrator) && requiredPerms.length) {
 			return bot.functions.error(
 				interaction,
 				`Вы должны иметь следующие права, чтобы использовать данную команду:
@@ -58,10 +51,7 @@ module.exports = async (interaction) => {
 			await command.run(interaction);
 		} catch (error) {
 			Logger.error(name, error);
-			bot.functions.error(
-				interaction,
-				"Произошла какая-то внутренняя ошибка! Пожалуйста, свяжитесь с создателем бота.",
-			);
+			bot.functions.error(interaction, "Произошла какая-то внутренняя ошибка! Пожалуйста, свяжитесь с создателем бота.");
 		}
 	} else {
 		if (existsSync(`./interactions/${interaction.customId.split(":").at(0)}.js`)) {

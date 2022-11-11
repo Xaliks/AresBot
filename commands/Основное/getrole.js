@@ -1,9 +1,4 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	ButtonBuilder,
-	ButtonStyle,
-} = require("discord.js");
+const { ApplicationCommandType, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -20,24 +15,16 @@ module.exports.run = async (interaction) => {
 	const screenshot = interaction.options.getAttachment("скриншот");
 
 	if (!nickname) {
-		return bot.functions.error(
-			interaction,
-			"Вы используете недопустимый ник! Используйте **только** латинские символы!",
-			{
-				command: this,
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.error(interaction, "Вы используете недопустимый ник! Используйте **только** латинские символы!", {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
 	}
 	if (!screenshot.height || !screenshot.width) {
-		return bot.functions.error(
-			interaction,
-			"Вы указали не **скриншот**, или такой формат картинки не поддерживается!",
-			{
-				command: this,
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.error(interaction, "Вы указали не **скриншот**, или такой формат картинки не поддерживается!", {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
 	}
 
 	if (!interaction.member.roles.cache.has("1002671325669761105")) {
@@ -66,15 +53,11 @@ module.exports.run = async (interaction) => {
 				type: 1,
 				components: [
 					new ButtonBuilder()
-						.setCustomId(
-							`getRole:acceptRequest:${interaction.user.id}:${nickname}:${role.id}:${Date.now()}`,
-						)
+						.setCustomId(`getRole:acceptRequest:${interaction.user.id}:${nickname}:${role.id}:${Date.now()}`)
 						.setStyle(ButtonStyle.Success)
 						.setLabel("Принять"),
 					new ButtonBuilder()
-						.setCustomId(
-							`getRole:declineRequest:${interaction.user.id}:${nickname}:${role.id}:${Date.now()}`,
-						)
+						.setCustomId(`getRole:declineRequest:${interaction.user.id}:${nickname}:${role.id}:${Date.now()}`)
 						.setStyle(ButtonStyle.Danger)
 						.setLabel("Отклонить"),
 				],
@@ -83,8 +66,7 @@ module.exports.run = async (interaction) => {
 	});
 
 	return interaction.reply({
-		content:
-			"`✅` Вы подали заявку на получение роли! Пожалуйста, проявите терпение и подождите окончания проверки.",
+		content: "`✅` Вы подали заявку на получение роли! Пожалуйста, проявите терпение и подождите окончания проверки.",
 		ephemeral: true,
 	});
 };

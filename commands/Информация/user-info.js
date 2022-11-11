@@ -1,8 +1,4 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	escapeMarkdown,
-} = require("discord.js");
+const { ApplicationCommandType, ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 const emojis = require("../../data/emojis.json");
 const activityTypes = require("../../data/activityTypes");
@@ -34,9 +30,7 @@ module.exports.run = async (interaction) => {
 					(activity.emoji?.toString() || "") + escapeMarkdown(activity.state?.trim() || ""),
 				);
 			} else {
-				activities.push(
-					`${activityTypes[activity.type]} **${escapeMarkdown(activity.name.trim())}**`,
-				);
+				activities.push(`${activityTypes[activity.type]} **${escapeMarkdown(activity.name.trim())}**`);
 			}
 		}
 
@@ -53,11 +47,7 @@ module.exports.run = async (interaction) => {
 	} else embed.addField("\u2063", "\u2063", false);
 
 	embed.setColor(member.displayColor);
-	embed.addField(
-		"Присоединился к серверу",
-		`<t:${parseInt(member.joinedTimestamp / 1000)}:R>`,
-		true,
-	);
+	embed.addField("Присоединился к серверу", `<t:${parseInt(member.joinedTimestamp / 1000)}:R>`, true);
 
 	if (!member?.displayColor) embed.setColor(member.user.hexAccentColor);
 	embed.addField("Аккаунт создан", `<t:${parseInt(member.user.createdTimestamp / 1000)}:R>`, true);

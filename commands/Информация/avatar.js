@@ -1,9 +1,4 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	ButtonBuilder,
-	ButtonStyle,
-} = require("discord.js");
+const { ApplicationCommandType, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {

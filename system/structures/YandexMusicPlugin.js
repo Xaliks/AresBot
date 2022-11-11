@@ -12,8 +12,7 @@ function buildSearch(loadType, tracks, error, name, duration) {
 		playlist: name
 			? {
 					name,
-					duration:
-						duration || tracks.map((track) => track.duration).reduce((acc, cur) => acc + cur, 0),
+					duration: duration || tracks.map((track) => track.duration).reduce((acc, cur) => acc + cur, 0),
 			  }
 			: null,
 		exception: error
@@ -71,13 +70,7 @@ class YandexMusic extends Plugin {
 				tracks.push(track);
 			}
 
-			return buildSearch(
-				"PLAYLIST_LOADED",
-				tracks,
-				null,
-				playlistInfo.title,
-				playlistInfo.durationMs,
-			);
+			return buildSearch("PLAYLIST_LOADED", tracks, null, playlistInfo.title, playlistInfo.durationMs);
 		}
 
 		return this._search(query, requester);

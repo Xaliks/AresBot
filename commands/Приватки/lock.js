@@ -29,9 +29,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	const lock = interaction.options.getString("заблокировать") === "true";
-	const canSee = interaction.options.getString("видимость")
-		? interaction.options.getString("видимость") === "true"
-		: null;
+	const canSee = interaction.options.getString("видимость") ? interaction.options.getString("видимость") === "true" : null;
 
 	const edit = {
 		SendMessages: !lock,
@@ -39,18 +37,16 @@ module.exports.run = async (interaction) => {
 	};
 	if (canSee !== null) edit.ViewChannel = canSee;
 
-	return interaction.member.voice.channel.permissionOverwrites
-		.edit(interaction.guild.id, edit)
-		.then(() => {
-			bot.functions.success(
-				interaction,
-				`> Приватка **${lock ? "заблокирована" : "разблокирована"}**!
+	return interaction.member.voice.channel.permissionOverwrites.edit(interaction.guild.id, edit).then(() => {
+		bot.functions.success(
+			interaction,
+			`> Приватка **${lock ? "заблокирована" : "разблокирована"}**!
 > Участники **${canSee ? "" : "не"} могут** видеть приватку!`,
-				{
-					messageOptions: { ephemeral: true },
-				},
-			);
-		});
+			{
+				messageOptions: { ephemeral: true },
+			},
+		);
+	});
 };
 
 module.exports.help = {

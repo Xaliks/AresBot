@@ -4,9 +4,7 @@ const Embed = require("../../system/structures/Embed");
 module.exports = (message) => {
 	if (!message.content && !message.attachments.size && !message.stickers.size) return;
 	if (message.author.bot) return;
-	if (
-		!["690122364834545666", "951927272003231854", "690170378365960226"].includes(message.channel.id)
-	) {
+	if (!["690122364834545666", "951927272003231854", "690170378365960226"].includes(message.channel.id)) {
 		return;
 	}
 
@@ -28,24 +26,16 @@ module.exports = (message) => {
 				.setTitle("Сообщение удалено")
 				.setThumbnail(message.author.displayAvatarURL({ size: 4096 }))
 				.setColor(Colors.Red)
-				.setDescription(
-					`\`\`\`${
-						message.content.replace(/`+/g, "").slice(0, 4000).trim() || "Нет контента"
-					}\`\`\``,
-				)
+				.setDescription(`\`\`\`${message.content.replace(/`+/g, "").slice(0, 4000).trim() || "Нет контента"}\`\`\``)
 				.addFields([
 					{
 						name: "Участник",
-						value: `${message.author} (**${escapeMarkdown(message.author.tag)}** - \`${
-							message.author.id
-						}\`)`,
+						value: `${message.author} (**${escapeMarkdown(message.author.tag)}** - \`${message.author.id}\`)`,
 						inline: false,
 					},
 					{
 						name: "Канал",
-						value: `${message.channel} (**${escapeMarkdown(message.channel.name)}** - \`${
-							message.channel.id
-						}\`)`,
+						value: `${message.channel} (**${escapeMarkdown(message.channel.name)}** - \`${message.channel.id}\`)`,
 						inline: false,
 					},
 					{

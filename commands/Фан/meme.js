@@ -4,18 +4,13 @@ const _ = require("underscore");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
-	const { result } = await fetch(
-		`https://api.dtf.ru/v1.9/user/64966/entries?offset=${_.random(500)}`,
-		{
-			headers: {
-				"X-Device-Token": process.env.DTF_API_KEY,
-			},
+	const { result } = await fetch(`https://api.dtf.ru/v1.9/user/64966/entries?offset=${_.random(500)}`, {
+		headers: {
+			"X-Device-Token": process.env.DTF_API_KEY,
 		},
-	).then((data) => data.json());
+	}).then((data) => data.json());
 
-	const memes = result.filter(
-		(meme) => meme.type === 1 && meme.cover && meme.blocks?.[0].data.items?.length === 1,
-	);
+	const memes = result.filter((meme) => meme.type === 1 && meme.cover && meme.blocks?.[0].data.items?.length === 1);
 	const meme = memes[_.random(memes.length - 1)];
 
 	const embed = new Embed()
