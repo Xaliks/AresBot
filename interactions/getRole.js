@@ -1,3 +1,5 @@
+const aresRoles = require("../data/aresRoles");
+
 module.exports = async (interaction) => {
 	const [, type, userId, minecraftNickname, requestedRoleId] = interaction.customId.split(":");
 
@@ -15,19 +17,24 @@ module.exports = async (interaction) => {
 	}
 
 	if (type === "acceptRequest") {
-		member._roles.splice(member._roles.indexOf("1002671325669761105"), 1, requestedRoleId);
+		member._roles.push(requestedRoleId);
 
-		await member.edit({ nick: `​${minecraftNickname}`, roles: member._roles });
+		// Меняем ник участника, чтобы он сохранился после изменения ника у юзера
+		await member.edit({ nick: `${minecraftNickname}*`, roles: member._roles });
 
 		await interaction.reply({
 			content: `Я выдал ему роль <@&${requestedRoleId}> и поставил ник на **${minecraftNickname}**. Удаляю заявку`,
 			ephemeral: true,
 		});
+		await bot.database.member.upsert({
+			where: { memberId: userId },
+			update: { aresNickname: minecraftNickname, aresRole: aresRoles.ids[requestedRoleId] },
+			create: { memberId: userId, aresNickname: minecraftNickname, aresRole: aresRoles.ids[requestedRoleId] },
+		});
 	} else {
 		await interaction.reply({ content: "​​Удаляю заявку", ephemeral: true });
 
-		member._roles.splice(member._roles.indexOf("1002671325669761105"), 1);
-		await member.edit({ nick: null, roles: member._roles });
+		await member.setNickname(null);
 	}
 
 	return interaction.message.delete();

@@ -27,4 +27,11 @@ module.exports = (member) => {
 				]),
 		],
 	});
+
+	// Удаляем чела из базы
+	return bot.database.member.deleteMany({
+		where: {
+			memberId: member.id,
+		},
+	});
 };

@@ -1,8 +1,10 @@
 const { ApplicationCommandType, Routes, Colors, escapeMarkdown, ApplicationCommand } = require("discord.js");
 const _ = require("underscore");
+const { fetch } = require("undici");
 const { readdirSync } = require("node:fs");
 const Embed = require("../../system/structures/Embed");
 const Logger = require("../../system/structures/Logger");
+const aresRoles = require("../../data/aresRoles");
 
 module.exports = async (client) => {
 	const guild = bot.guilds.cache.get(process.env.BOT_GUILD);
@@ -14,6 +16,29 @@ module.exports = async (client) => {
 	await global.bot.player.init(client.user.id);
 	Logger.log("BOT", `Зашёл как ${client.user.tag}!`);
 	console.log(" ");
+
+	// Получение последних покупок ареса для синхронизации
+	setInterval(async () => {
+		const donates = await fetch("https://api.aresmine.ru:8080/orders/last/15").then((data) => data.json());
+
+		for (const donate of donates) {
+			const roleId = aresRoles.names[donate.name];
+			if (!roleId) return;
+
+			const user = await bot.database.member.findFirst({
+				where: {
+					aresNickname: donate.userName,
+				},
+			});
+			if (!user) return;
+
+			const member = guild.members.cache.get(user.memberId);
+
+			member._roles = member._roles.filter((roleId) => !Object.keys(aresRoles.ids).includes(roleId));
+			member._roles.push(roleId);
+			await member.edit({ aresNickname: `${donate.userName}*`, roles: member._roles });
+		}
+	}, 60000);
 
 	// Разбан забаненных
 	const bannedUsers = await bot.database.punishment.findMany({

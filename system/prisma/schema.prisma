@@ -8,8 +8,10 @@ generator client {
 }
 
 model Member {
-  id       String @id @default(auto()) @map("_id") @db.ObjectId
-  memberId String @map("member_id")
+  id           String  @id @default(auto()) @map("_id") @db.ObjectId
+  memberId     String  @unique @map("member_id")
+  aresNickname String? @unique @map("ares_nickname")
+  aresRole     String? @map("ares_role")
 }
 
 model Punishment {
