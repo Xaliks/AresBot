@@ -29,7 +29,9 @@ module.exports.run = async (interaction) => {
 	}
 
 	const lock = interaction.options.getString("заблокировать") === "true";
-	const canSee = interaction.options.getString("видимость") ? interaction.options.getString("видимость") === "true" : null;
+	const canSee = interaction.options.getString("видимость")
+		? interaction.options.getString("видимость") === "true"
+		: null;
 
 	const edit = {
 		SendMessages: !lock,
