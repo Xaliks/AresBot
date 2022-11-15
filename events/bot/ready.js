@@ -22,7 +22,7 @@ module.exports = async (client) => {
 		const donates = await fetch("https://api.aresmine.ru:8080/orders/last/15").then((data) => data.json());
 
 		for (const donate of donates) {
-			const roleId = aresRoles.names[donate.name];
+			const roleId = Object.entries(aresRoles.ids).find(([, name]) => name.toUpperCase() === donate.productName)?.[0];
 			if (!roleId) return;
 
 			const user = await bot.database.member.findFirst({
@@ -33,12 +33,14 @@ module.exports = async (client) => {
 			if (!user) return;
 
 			const member = guild.members.cache.get(user.memberId);
-
-			member._roles = member._roles.filter((roleId) => !Object.keys(aresRoles.ids).includes(roleId));
-			member._roles.push(roleId);
-			await member.edit({ aresNickname: `${donate.userName}*`, roles: member._roles });
+			if (member) {
+				member.edit({
+					aresNickname: `${donate.userName}*`,
+					roles: member._roles.filter((roleId) => !(roleId in aresRoles.ids)).concat(roleId),
+				});
+			}
 		}
-	}, 60000);
+	}, 30000);
 
 	// Разбан забаненных
 	const bannedUsers = await bot.database.punishment.findMany({

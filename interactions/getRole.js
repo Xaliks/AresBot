@@ -17,10 +17,11 @@ module.exports = async (interaction) => {
 	}
 
 	if (type === "acceptRequest") {
-		member._roles.push(requestedRoleId);
-
 		// Меняем ник участника, чтобы он сохранился после изменения ника у юзера
-		await member.edit({ nick: `${minecraftNickname}*`, roles: member._roles });
+		await member.edit({
+			nick: `${minecraftNickname}*`,
+			roles: member._roles.filter((roleId) => !(roleId in aresRoles.ids)).concat(requestedRoleId),
+		});
 
 		await interaction.reply({
 			content: `Я выдал ему роль <@&${requestedRoleId}> и поставил ник на **${minecraftNickname}**. Удаляю заявку`,
@@ -28,8 +29,15 @@ module.exports = async (interaction) => {
 		});
 		await bot.database.member.upsert({
 			where: { memberId: userId },
-			update: { aresNickname: minecraftNickname, aresRole: aresRoles.ids[requestedRoleId] },
-			create: { memberId: userId, aresNickname: minecraftNickname, aresRole: aresRoles.ids[requestedRoleId] },
+			update: {
+				aresNickname: minecraftNickname,
+				aresRole: aresRoles.ids[requestedRoleId].toUpperCase(),
+			},
+			create: {
+				memberId: userId,
+				aresNickname: minecraftNickname,
+				aresRole: aresRoles.ids[requestedRoleId].toUpperCase(),
+			},
 		});
 	} else {
 		await interaction.reply({ content: "​​Удаляю заявку", ephemeral: true });
