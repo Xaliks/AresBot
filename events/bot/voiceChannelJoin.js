@@ -26,7 +26,7 @@ module.exports = async (member, channel) => {
 	if (channel.id === process.env.BOT_GUILD_VOICEROOM_CHANNEL) {
 		const createdChannel = await channel.guild.channels.create({
 			type: ChannelType.GuildVoice,
-			parent: process.env.VoiceRoomCategoryId,
+			parent: process.env.BOT_GUILD_VOICEROOM_CATEGORY,
 			permissionOverwrites: [
 				{
 					id: member.id,
