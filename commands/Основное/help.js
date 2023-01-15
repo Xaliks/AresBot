@@ -1,4 +1,4 @@
-const { ApplicationCommandType, ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandBuilder, ApplicationCommandOptionType } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -42,11 +42,14 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "help",
-	description: "Все команды",
-	type: ApplicationCommandType.ChatInput,
+module.exports.command = new SlashCommandBuilder().setName("help").setDescription("Все команды.");
 
-	cooldown: 5000, // 5 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 2_000,
 	category: "Основное",
+	hideHelp: false,
 };

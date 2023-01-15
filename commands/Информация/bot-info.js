@@ -1,4 +1,4 @@
-const { ApplicationCommandType } = require("discord.js");
+const { SlashCommandBuilder } = require("discord.js");
 const os = require("node:os");
 const Embed = require("../../system/structures/Embed");
 
@@ -11,11 +11,7 @@ module.exports.run = async (interaction) => {
 				.addFields([
 					{
 						name: "Система",
-						value: `> ЦП: **${os.cpus()[0].model}** (${bot.functions.plural(os.cpus().length, [
-							"ядро",
-							"ядра",
-							"ядер",
-						])})
+						value: `> ЦП: **${os.cpus()[0].model}** (${bot.functions.plural(os.cpus().length, ["ядро", "ядра", "ядер"])})
 > Использование ОЗУ: **\`${(process.memoryUsage().rss / 1048576).toFixed(1)} MB\`**
 > Время работы: **<t:${parseInt((Date.now() - bot.uptime) / 1000)}:R>**`,
 						inline: false,
@@ -38,11 +34,14 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "bot-info",
-	description: "Информация о боте",
-	type: ApplicationCommandType.ChatInput,
+module.exports.command = new SlashCommandBuilder().setName("bot-info").setDescription("Информация о боте.");
 
-	cooldown: 10000, // 10 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 3_000,
 	category: "Информация",
+	hideHelp: false,
 };

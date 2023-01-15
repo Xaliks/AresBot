@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandSubcommandBuilder, SlashCommandUserOption } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	if (
@@ -12,7 +12,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	const VoiceChannel = await bot.database.voiceChannel.findFirst({
-		where: { channelId: interaction.member.voice.channelId },
+		where: { id: interaction.member.voice.channelId },
 	});
 	if (!VoiceChannel) {
 		return bot.functions.error(interaction, "Вы должны находиться в приватке!", {
@@ -42,40 +42,32 @@ module.exports.run = async (interaction) => {
 			messageOptions: { ephemeral: true },
 		});
 	}
-	if (!member.manageable) {
-		return bot.functions.error(interaction, "Я не могу выгнать этого участника! У меня нет прав!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
-	}
 	if (interaction.member.voice.channelId !== member.voice.channelId) {
-		return bot.functions.error(interaction, "Этого участника нет в вашем канале!", {
+		return bot.functions.error(interaction, "Этого участника нет в вашей приватке!", {
 			command: this,
 			messageOptions: { ephemeral: true },
 		});
 	}
 
-	member.voice.disconnect();
-
-	return bot.functions.success(interaction, `${member} был кикнут с приватки!`, {
-		messageOptions: { ephemeral: true },
+	return member.voice.disconnect().then(() => {
+		bot.functions.success(interaction, `Права ${member} изменены!`, {
+			messageOptions: { ephemeral: true },
+		});
 	});
 };
 
+module.exports.command = new SlashCommandSubcommandBuilder()
+	.setName("kick")
+	.setDescription("Выгнать участника из приватки.")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("участник").setDescription("Участник."));
+
 module.exports.help = {
 	topCommandName: "voice",
-	name: "kick",
-	description: "Выгнать участника с приватки.",
-	type: ApplicationCommandOptionType.Subcommand,
-	options: [
-		{
-			name: "участник",
-			description: "Участник.",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
-	cooldown: 10000,
+	cooldown: 3_000,
 	category: "Приватки",
+	hideHelp: false,
 };

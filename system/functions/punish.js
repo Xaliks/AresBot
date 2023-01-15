@@ -1,7 +1,8 @@
 const { Colors, GuildMember, escapeMarkdown } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../structures/Embed");
 const time = require("./time");
-const log = require("./log");
+const serverLog = require("./serverLog");
 
 module.exports = async (
 	interaction,
@@ -11,16 +12,14 @@ module.exports = async (
 ) => {
 	await interaction.deferReply();
 
-	const firstPunishment = await bot.database.punishment.findFirst({ orderBy: { date: "desc" } });
+	const lastGuildPunishment = await bot.database.punishment.findFirst({ orderBy: { date: "desc" } });
 	const punishment = {
-		id: firstPunishment.caseId + 1 || 1,
+		id: lastGuildPunishment?.id + 1 || 1,
 		type: ["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][type],
 		color: [Colors.Yellow, Colors.Red, Colors.Orange, null, Colors.Green, Colors.Green][type],
 	};
 
 	if (type === 0) {
-		member.timeout(duration, reason);
-
 		punishment.description = `Участник ${member} снова сможет писать в чат <t:${parseInt(
 			(Date.now() + duration) / 1000,
 		)}:R>.`;
@@ -43,36 +42,12 @@ module.exports = async (
 			member = await bot.users.fetch(member);
 			punishment.description = `Пользователь **${escapeMarkdown(member.tag)}** был забанен`;
 		}
-		interaction.guild.bans.create(member, {
-			reason: `${interaction.user.tag} — ${reason || "Причина не указана"}`,
-			deleteMessageDays: deleteDays,
-		});
 
 		if (duration) {
 			punishment.description += `! Разбан <t:${parseInt((Date.now() + duration) / 1000)}:R>`;
 			if (punishment.memberDescription) {
 				punishment.memberDescription += `! Разбан <t:${parseInt((Date.now() + duration) / 1000)}:R>`;
 			}
-
-			bot.functions.setTimeout(() => {
-				log("punishments", {
-					embeds: [
-						new Embed()
-							.setAuthor({
-								name: interaction.user.tag,
-								iconURL: interaction.user.displayAvatarURL(),
-							})
-							.setTitle("Авто-разбан")
-							.setDescription(
-								`**Участник**: ${member} (${escapeMarkdown(member.user?.tag || member.tag)} \`${member.id}\`)`,
-							)
-							.setFooter({ text: String(punishment.id) })
-							.setColor(Colors.Green),
-					],
-				});
-
-				interaction.guild.bans.remove(member.id, "Авто-разбан");
-			}, duration);
 		} else {
 			punishment.description += " навсегда!";
 
@@ -90,8 +65,6 @@ module.exports = async (
 	}
 
 	if (type === 2) {
-		member.kick(reason, `${interaction.user.tag} — ${reason || "Причина не указана"}`);
-
 		punishment.description = `Участник ${member} был изгнан с сервера!`;
 		punishment.memberDescription = `Вас выгнали с сервера **${interaction.guild.name}**!`;
 
@@ -102,8 +75,6 @@ module.exports = async (
 	}
 
 	if (type === 3) {
-		member.timeout(10000, `Предупреждение от ${interaction.user.tag} — ${reason || "Причина не указана"}`);
-
 		punishment.description = `Участнику ${member} было выдано предупреждение!`;
 		punishment.memberDescription = "Вам выдали предупреждение!";
 
@@ -114,8 +85,6 @@ module.exports = async (
 	}
 
 	if (type === 4) {
-		member.timeout(null, `${interaction.user.tag} — ${reason || "Причина не указана"}`);
-
 		punishment.description = `Участник ${member} был размучен!`;
 		punishment.memberDescription = `Вы были размучены на сервере **${interaction.guild.name}**!`;
 		if (reason) {
@@ -136,9 +105,8 @@ module.exports = async (
 		}
 	}
 
-	// Оповещения
-	// Участник
-	if (member instanceof GuildMember && punishment.memberDescription) {
+	// Отправление сообщения участнику
+	if (punishment.memberDescription) {
 		await member
 			.send({
 				embeds: [
@@ -152,8 +120,55 @@ module.exports = async (
 						.setColor(punishment.color),
 				],
 			})
-			.catch(() => null);
+			.catch(_.noop);
 	}
+
+	switch (type) {
+		case 0:
+			member.timeout(duration, reason);
+			break;
+		case 1:
+			interaction.guild.bans.create(member, {
+				reason: `${interaction.user.tag} — ${reason || "Причина не указана"}`,
+				deleteMessageSeconds: deleteDays * 24 * 60 * 60,
+			});
+
+			if (duration) {
+				bot.functions.setTimeout(() => {
+					serverLog("punishments", {
+						embeds: [
+							new Embed()
+								.setAuthor({
+									name: interaction.user.tag,
+									iconURL: interaction.user.displayAvatarURL(),
+								})
+								.setTitle("Авто-разбан")
+								.setDescription(
+									`**Участник**: ${member} (${escapeMarkdown(member.user?.tag || member.tag)} \`${member.id}\`)`,
+								)
+								.setFooter({ text: String(punishment.id) })
+								.setColor(Colors.Green),
+						],
+					});
+
+					interaction.guild.bans.remove(member.id, "Авто-разбан");
+				}, duration);
+			}
+			break;
+		case 2:
+			member.kick(reason, `${interaction.user.tag} — ${reason || "Причина не указана"}`);
+			break;
+		case 3:
+			member.timeout(1000 * 60, `Предупреждение от ${interaction.user.tag} — ${reason || "Причина не указана"}`);
+			break;
+		case 4:
+			member.timeout(null, `${interaction.user.tag} — ${reason || "Причина не указана"}`);
+			break;
+
+		default:
+			break;
+	}
+
 	// Ответ на команду
 	await interaction.editReply({
 		embeds: [
@@ -169,7 +184,7 @@ module.exports = async (
 		],
 	});
 	// Лог
-	log("punishments", {
+	serverLog("punishments", {
 		embeds: [
 			new Embed()
 				.setAuthor({
@@ -178,9 +193,9 @@ module.exports = async (
 				})
 				.setTitle(punishment.type)
 				.setDescription(
-					`**Участник**: ${member} (${escapeMarkdown(member.user?.tag ?? member.tag)} \`${member.id}\`)
-${duration ? `**Длительность**: ${time(duration)} / <t:${parseInt((Date.now() + duration) / 1000)}:R>` : ""}
-${reason ? `**Причина**: \`\`\` ${reason} \`\`\`` : ""}`,
+					`**Участник**: ${member} (${escapeMarkdown(member.user?.tag ?? member.tag)} \`${member.id}\`)${
+						duration ? `\n**Длительность**: ${time(duration)} / <t:${parseInt((Date.now() + duration) / 1000)}:R>` : ""
+					}${reason ? `\n**Причина**: \`\`\` ${reason} \`\`\`` : ""}`,
 				)
 				.setFooter({ text: String(punishment.id) })
 				.setColor(punishment.color),
@@ -189,7 +204,7 @@ ${reason ? `**Причина**: \`\`\` ${reason} \`\`\`` : ""}`,
 
 	await bot.database.punishment.create({
 		data: {
-			caseId: punishment.id,
+			id: punishment.id,
 			type,
 			reason,
 			duration,

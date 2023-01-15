@@ -1,4 +1,4 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandIntegerOption, PermissionFlagsBits } = require("discord.js");
 const emojis = require("../../data/emojis.json");
 
 module.exports.run = async (interaction) => {
@@ -23,22 +23,25 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "clear",
-	description: "Очистить сообщения в текущем канале",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "сообщения",
-			description: "Количество сообщений для удаления",
-			type: ApplicationCommandOptionType.Integer,
-			minValue: 2,
-			maxValue: 500,
-			required: true,
-		},
-	],
-	defaultMemberPermissions: [PermissionFlagsBits.ManageMessages],
+module.exports.command = new SlashCommandBuilder()
+	.setName("clear")
+	.setDescription("Очистить сообщения в текущем канале.")
+	.addIntegerOption(
+		new SlashCommandIntegerOption()
+			.setRequired(true)
+			.setName("сообщения")
+			.setDescription("Количество сообщений для удаления.")
+			.setMinValue(2)
+			.setMaxValue(500),
+	)
+	.setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages);
 
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 2_000,
 	category: "Модерация",
 	hideHelp: true,
 };

@@ -1,20 +1,12 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	escapeMarkdown,
-	escapeCodeBlock,
-	Colors,
-} = require("discord.js");
+const { SlashCommandBuilder, SlashCommandIntegerOption, escapeMarkdown, escapeCodeBlock, Colors } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
-	const caseNumber = interaction.options.getInteger("номер");
-	const punishment = await bot.database.punishment.findFirst({
-		where: { caseId: caseNumber },
-	});
+	const caseId = interaction.options.getInteger("номер");
+	const punishment = await bot.database.punishment.findFirst({ where: { caseId } });
 
 	if (!punishment) {
-		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseNumber}\`!`, {
+		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseId}\`!`, {
 			command: this,
 			messageOptions: { ephemeral: true },
 		});
@@ -42,19 +34,17 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "case",
-	description: "Нарушения пользователя",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "номер",
-			description: "Номер нарушения",
-			type: ApplicationCommandOptionType.Integer,
-			required: true,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("case")
+	.setDescription("Просмотр нарушения по номеру.")
+	.addIntegerOption(new SlashCommandIntegerOption().setRequired(true).setName("номер").setDescription("Номер нарушения."));
 
-	cooldown: 5000, // 5 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 5_000,
 	category: "Модерация",
+	hideHelp: false,
 };

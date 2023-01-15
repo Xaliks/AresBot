@@ -1,8 +1,8 @@
 const Embed = require("../structures/Embed");
 
-module.exports = (interaction, text, { messageOptions = {}, embedOptions = {} } = {}) => {
-	return interaction[interaction.deferred ? "editReply" : "reply"]({
+module.exports = (message, text, { messageOptions = {}, embedOptions = {} } = {}) => {
+	return message[message.deferred ? "editReply" : "reply"]({
 		...messageOptions,
 		embeds: [new Embed(embedOptions).setTitle("✅ Успешно").setDescription(text)],
-	});
+	}).catch(console.error);
 };

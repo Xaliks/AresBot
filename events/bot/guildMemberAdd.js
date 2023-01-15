@@ -1,8 +1,9 @@
 const { Colors, escapeMarkdown } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
 module.exports = async (member) => {
-	bot.functions.log("member", {
+	bot.functions.serverLog("member", {
 		embeds: [
 			new Embed()
 				.setTitle("Участник присоединился")
@@ -28,6 +29,5 @@ module.exports = async (member) => {
 <:aresPoint:1022954085168713808>Возьмите роли привилегий и оповещений в <#1023142950059921428>.`,
 	});
 
-	await bot.functions.sleep(45000);
-	await msg.delete();
+	_.delay(() => msg.delete().catch(_.noop), 45000);
 };

@@ -25,15 +25,17 @@ model Punishment {
   duration    Int?
 }
 
-model VoiceMember {
-  id        String @id @default(auto()) @map("_id") @db.ObjectId
-  memberId  String @unique @map("member_id")
-  name      String
-  userLimit Int    @default(0)
+model VoiceChannel {
+  MongoId String @id @default(auto()) @map("_id") @db.ObjectId
+
+  id      String              @unique
+  ownerId String
+  perms   VoiceChannelPerms[]
 }
 
-model VoiceChannel {
-  id        String @id @default(auto()) @map("_id") @db.ObjectId
-  ownerId   String @map("owner_id")
-  channelId String @unique @map("channel_id")
+type VoiceChannelPerms {
+  id    String
+  type  Int
+  allow BigInt
+  deny  BigInt
 }

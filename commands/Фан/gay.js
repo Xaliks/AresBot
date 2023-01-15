@@ -1,5 +1,5 @@
-const { ApplicationCommandType, ApplicationCommandOptionType } = require("discord.js");
-const _ = require("underscore");
+const { SlashCommandBuilder, SlashCommandUserOption } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -28,19 +28,16 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "gay",
-	description: "Гей машина (Шутка)",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "участник",
-			description: "Участник",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("gay")
+	.setDescription("Гей машина (Шутка).")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("участник").setDescription("Участник."));
 
-	cooldown: 5000, // 5 секунд
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
 	category: "Фан",
+	hideHelp: false,
 };

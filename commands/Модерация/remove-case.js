@@ -1,21 +1,20 @@
 const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
+	SlashCommandBuilder,
+	SlashCommandIntegerOption,
 	PermissionFlagsBits,
 	escapeMarkdown,
 	escapeCodeBlock,
 	Colors,
 } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
-	const caseNumber = interaction.options.getInteger("номер");
-	const punishment = await bot.database.punishment.findFirst({
-		where: { caseId: caseNumber },
-	});
+	const caseId = interaction.options.getInteger("номер");
+	const punishment = await bot.database.punishment.findFirst({ where: { caseId } });
 
 	if (!punishment) {
-		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseNumber}\`!`, {
+		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseId}\`!`, {
 			command: this,
 			messageOptions: { ephemeral: true },
 		});
@@ -48,7 +47,7 @@ module.exports.run = async (interaction) => {
 	);
 
 	if (deleteRequest.type === "confirm") {
-		await bot.database.punishment.delete({ where: { caseId: caseNumber } });
+		await bot.database.punishment.delete({ where: { caseId } });
 		await deleteRequest.interaction.deferUpdate();
 
 		return deleteRequest.interaction.message
@@ -56,26 +55,24 @@ module.exports.run = async (interaction) => {
 				content: `**Нарушение с номером \`${punishment.caseId}\` было удалено!**`,
 				components: [],
 			})
-			.catch(() => null);
+			.catch(_.noop);
 	}
 
-	return interaction.deleteReply().catch(() => null);
+	return interaction.deleteReply().catch(_.noop);
 };
 
-module.exports.help = {
-	name: "remove-case",
-	description: "Убрать нарушение",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "номер",
-			description: "Номер нарушения",
-			type: ApplicationCommandOptionType.Integer,
-			required: true,
-		},
-	],
-	defaultMemberPermissions: [PermissionFlagsBits.ManageMessages],
+module.exports.command = new SlashCommandBuilder()
+	.setName("remove-case")
+	.setDescription("Удалить нарушение по его номеру.")
+	.addIntegerOption(new SlashCommandIntegerOption().setRequired(true).setName("номер").setDescription("Номер нарушения."))
+	.setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages);
 
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 1_000,
 	category: "Модерация",
 	hideHelp: true,
 };

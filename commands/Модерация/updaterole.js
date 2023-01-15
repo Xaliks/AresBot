@@ -1,9 +1,4 @@
-const {
-	ApplicationCommandType,
-	ApplicationCommandOptionType,
-	PermissionFlagsBits,
-	escapeMarkdown,
-} = require("discord.js");
+const { SlashCommandBuilder, SlashCommandUserOption, PermissionFlagsBits, escapeMarkdown } = require("discord.js");
 const { fetch } = require("undici");
 const aresRoles = require("../../data/aresRoles");
 
@@ -59,21 +54,18 @@ module.exports.run = async (interaction) => {
 	});
 };
 
+module.exports.command = new SlashCommandBuilder()
+	.setName("updaterole")
+	.setDescription("Синхронизировать роль и ник с участником.")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("участник").setDescription("Участник."))
+	.setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers);
+
 module.exports.help = {
-	name: "updaterole",
-	description: "Синхронизировать роль и ник с участником",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "участник",
-			description: "Участник",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
-	defaultMemberPermissions: [PermissionFlagsBits.ModerateMembers],
-
+	cooldown: 1_000,
 	category: "Модерация",
 	hideHelp: true,
 };

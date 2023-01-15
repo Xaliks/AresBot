@@ -22,7 +22,7 @@ module.exports = (oldMessage, message) => {
 		});
 	}
 
-	bot.functions.log("message", {
+	bot.functions.serverLog("message", {
 		embeds: [
 			new Embed()
 				.setTitle("Сообщение изменено")

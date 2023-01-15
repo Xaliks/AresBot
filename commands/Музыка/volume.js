@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandSubcommandBuilder, SlashCommandIntegerOption } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const volume = interaction.options.getInteger("громкость");
@@ -41,21 +41,25 @@ module.exports.run = async (interaction) => {
 	});
 };
 
+module.exports.command = new SlashCommandSubcommandBuilder()
+	.setName("volume")
+	.setDescription("Изменить громкость трека.")
+	.addIntegerOption(
+		new SlashCommandIntegerOption()
+			.setRequired(true)
+			.setName("громкость")
+			.setDescription("Новая громкость трека.")
+			.setMinValue(0)
+			.setMaxValue(250),
+	);
+
 module.exports.help = {
 	topCommandName: "music",
-	name: "volume",
-	description: "Изменить громкость трека",
-	type: ApplicationCommandOptionType.Subcommand,
-	options: [
-		{
-			name: "громкость",
-			description: "Новая громкость трека",
-			type: ApplicationCommandOptionType.Integer,
-			minValue: 0,
-			maxValue: 250,
-			required: true,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
+	cooldown: 2_000,
 	category: "Музыка",
+	hideHelp: false,
 };

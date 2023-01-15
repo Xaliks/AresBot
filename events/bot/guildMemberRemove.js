@@ -3,7 +3,7 @@ const Embed = require("../../system/structures/Embed");
 const time = require("../../system/functions/time");
 
 module.exports = (member) => {
-	bot.functions.log("member", {
+	bot.functions.serverLog("member", {
 		embeds: [
 			new Embed()
 				.setTitle("Участник вышел")

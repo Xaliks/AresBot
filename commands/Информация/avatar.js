@@ -1,4 +1,4 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandUserOption, ButtonBuilder, ButtonStyle } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -39,19 +39,17 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "avatar",
-	description: "Аватар пользователя",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "пользователь",
-			description: "Пользователь",
-			type: ApplicationCommandOptionType.User,
-			required: false,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("avatar")
+	.setDescription("Аватар пользователя.")
+	.addUserOption(new SlashCommandUserOption().setRequired(false).setName("пользователь").setDescription("Пользователь."));
 
-	cooldown: 5000, // 5 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 3_000,
 	category: "Информация",
+	hideHelp: false,
 };

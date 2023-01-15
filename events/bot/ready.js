@@ -1,5 +1,4 @@
-const { ApplicationCommandType, Routes, Colors, escapeMarkdown, ApplicationCommand } = require("discord.js");
-const _ = require("underscore");
+const { SlashCommandBuilder, Colors, escapeMarkdown, time, SlashCommandSubcommandBuilder } = require("discord.js");
 const { fetch } = require("undici");
 const { readdirSync } = require("node:fs");
 const Embed = require("../../system/structures/Embed");
@@ -7,17 +6,18 @@ const Logger = require("../../system/structures/Logger");
 const aresRoles = require("../../data/aresRoles");
 
 module.exports = async (client) => {
-	const guild = bot.guilds.cache.get(process.env.BOT_GUILD);
-
-	await guild.members.fetch();
-	const guildBans = await guild.bans.fetch({ cache: true });
-	const botApplicationCommands = await bot.application.commands.fetch({ force: true });
-
-	await global.bot.player.init(client.user.id);
 	Logger.log("BOT", `Зашёл как ${client.user.tag}!`);
 	console.log(" ");
 
-	// Получение последних покупок ареса для синхронизации
+	const guild = bot.guilds.cache.get(process.env.BOT_GUILD);
+
+	await bot.application.commands.fetch();
+	await bot.player.init(client.user.id);
+	await guild.members.fetch();
+
+	loadCommands();
+	await unbanBanned(guild);
+
 	setInterval(async () => {
 		const donates = await fetch("https://api.aresmine.ru:8080/orders/last/15").then((data) => data.json());
 
@@ -41,106 +41,67 @@ module.exports = async (client) => {
 			}
 		}
 	}, 30000);
+};
 
-	// Разбан забаненных
+// Разбан забаненных
+async function unbanBanned(guild) {
+	const guildBans = await guild.bans.fetch();
 	const bannedUsers = await bot.database.punishment.findMany({
 		orderBy: { caseId: "desc" },
 		where: { type: 1, duration: { gt: 0 } },
 		distinct: ["userId"], // фильтр уникальных userId
 	});
-	bannedUsers.forEach((punishment) => {
+
+	for (const punishment of bannedUsers) {
 		const guildBan = guildBans.get(punishment.userId);
-		if (!guildBan) return;
+		const bannedBy = await bot.users.fetch(punishment.moderatorId);
 
-		bot.functions.setTimeout(() => {
-			bot.functions.log("punishments", {
-				embeds: [
-					new Embed()
-						.setAuthor({
-							name: guildBan.user.tag,
-							iconURL: guildBan.user.displayAvatarURL(),
-						})
-						.setTitle("Авто-разбан")
-						.setDescription(
-							`**Участник**: ${guildBan.user} (${escapeMarkdown(guildBan.user.tag)} \`${guildBan.user.id}\`)`,
-						)
-						.setFooter({ text: String(punishment.caseId) })
-						.setColor(Colors.Green),
-				],
-			});
+		if (guildBan && !guildBan.__timeout) {
+			guildBan.__timeout = await bot.functions.setTimeout(async () => {
+				await bot.functions.serverLog("punishments", {
+					embeds: [
+						new Embed()
+							.setAuthor({
+								name: guildBan.user.tag,
+								iconURL: guildBan.user.displayAvatarURL(),
+							})
+							.setTitle("Авто-разбан")
+							.setDescription(
+								`**Участник**: ${guildBan.user} (${escapeMarkdown(guildBan.user.tag)} \`${guildBan.user.id}\`)
+**Забанен**: ${bannedBy} (${escapeMarkdown(bannedBy.tag)} \`${bannedBy.id}\`)
+**Бан был**: ${time(parseInt(punishment.date / 1_000), "R")} | **На**: \`${bot.functions.time(punishment.duration)}\``,
+							)
+							.setFooter({ text: String(punishment.caseId) })
+							.setColor(Colors.Green),
+					],
+				});
 
-			return bot.rest.delete(Routes.guildBan(process.env.BOT_GUILD, punishment.userId), {
-				reason: "Авто-разбан",
-			});
-		}, punishment.date + punishment.duration - Date.now());
-	});
+				await guild.bans.remove(guildBan.user.id, "Окончание бана");
+			}, punishment.date + punishment.duration - Date.now());
+		}
+	}
+}
 
-	// Загрузка команд
+// Загрузка команд
+function loadCommands() {
+	// Загрузка слэш-команд
 	const subCommands = {};
-
-	for (const category of readdirSync("./commands/")) {
+	for (const category of readdirSync("./commands")) {
 		for (const file of readdirSync(`./commands/${category}`)) {
-			const interaction = require(`../../commands/${category}/${file}`);
+			const command = require(`../../commands/${category}/${file}`);
 
 			// Это Подкоманда?
-			if (interaction.help.topCommandName) {
-				const topCommand = subCommands[interaction.help.topCommandName] || {
-					type: ApplicationCommandType.ChatInput,
-					name: interaction.help.topCommandName,
-					options: [],
-				};
+			if (command.command instanceof SlashCommandSubcommandBuilder) {
+				const topCommand =
+					subCommands[command.help.topCommandName] || new SlashCommandBuilder().setName(command.help.topCommandName);
 
-				bot.commands.set(`${interaction.help.topCommandName}-${interaction.help.name}`, interaction);
+				bot.commands.set(`${command.help.topCommandName}-${command.help.name}`, command);
 
-				Logger.log(
-					`COMMANDS / ${category} / ${topCommand.name}`,
-					`Загружена команда ${Logger.color([36, 39])(interaction.help.name)}`,
-				);
-
-				topCommand.options.push(interaction.help);
-
+				topCommand.addSubcommand(command.command);
 				subCommands[topCommand.name] = topCommand;
 			}
 			// Это обычная команда?
-			else if (interaction.help.type === ApplicationCommandType.ChatInput) {
-				bot.commands.set(interaction.help.name, interaction);
-
-				if (isNewCommand(interaction.help)) {
-					await bot.application.commands.create(interaction.help);
-				}
-
-				Logger.log(`COMMANDS / ${category}`, `Загружена команда ${Logger.color([36, 39])(interaction.help.name)}`);
-			}
+			else if (command.command instanceof SlashCommandBuilder) bot.commands.set(command.help.name, command);
 		}
 	}
-
-	// Загрузка подкоманд
-	for (const subCommandName in subCommands) {
-		const command = subCommands[subCommandName];
-
-		const data = {
-			type: ApplicationCommandType.ChatInput,
-			name: subCommandName,
-			description: String(command.options.length),
-			options: command.options,
-		};
-
-		if (isNewCommand(data)) {
-			await bot.application.commands.create(data);
-		}
-
-		Logger.log("COMMANDS", `Загружена команда ${Logger.color([36, 39])(subCommandName)}`);
-	}
-
-	function isNewCommand(botCommand) {
-		const applicationCommand = botApplicationCommands.find(
-			(applicationCommand) => applicationCommand.name === botCommand.name,
-		);
-		if (!applicationCommand) return true;
-
-		return !_.isEqual(
-			new ApplicationCommand(bot, applicationCommand),
-			new ApplicationCommand(bot, { ...applicationCommand, ...botCommand }),
-		);
-	}
-};
+}

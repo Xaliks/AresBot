@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandSubcommandBuilder, SlashCommandStringOption } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	if (
@@ -12,7 +12,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	const VoiceChannel = await bot.database.voiceChannel.findFirst({
-		where: { channelId: interaction.member.voice.channelId },
+		where: { id: interaction.member.voice.channelId },
 	});
 	if (!VoiceChannel) {
 		return bot.functions.error(interaction, "Вы должны находиться в приватке!", {
@@ -28,10 +28,8 @@ module.exports.run = async (interaction) => {
 		});
 	}
 
-	const lock = interaction.options.getString("заблокировать") === "true";
-	const canSee = interaction.options.getString("видимость")
-		? interaction.options.getString("видимость") === "true"
-		: null;
+	const lock = interaction.options.getString("блокировка") === "true";
+	const canSee = interaction.options.getString("видимость") ? interaction.options.getString("видимость") === "true" : null;
 
 	const edit = {
 		SendMessages: !lock,
@@ -51,34 +49,41 @@ module.exports.run = async (interaction) => {
 	});
 };
 
+module.exports.command = new SlashCommandSubcommandBuilder()
+	.setName("lock")
+	.setDescription("Заблокировать/Разблокировать приватку.")
+	.addStringOption(
+		new SlashCommandStringOption()
+			.setRequired(true)
+			.setName("блокировка")
+			.setDescription("Заблокировать приватку?")
+			.setChoices(
+				...[
+					{ name: "Заблокировать", value: "true" },
+					{ name: "Разблокировать", value: "false" },
+				],
+			),
+	)
+	.addStringOption(
+		new SlashCommandStringOption()
+			.setRequired(false)
+			.setName("видимость")
+			.setDescription("Участники смогут видеть приватку?")
+			.setChoices(
+				...[
+					{ name: "Да", value: "true" },
+					{ name: "Нет", value: "false" },
+				],
+			),
+	);
+
 module.exports.help = {
 	topCommandName: "voice",
-	name: "lock",
-	description: "Заблокировать приватку.",
-	type: ApplicationCommandOptionType.Subcommand,
-	options: [
-		{
-			name: "заблокировать",
-			description: "Заблокировать приватку?",
-			type: ApplicationCommandOptionType.String,
-			choices: [
-				{ name: "Да", value: "true" },
-				{ name: "Нет", value: "false" },
-			],
-			required: true,
-		},
-		{
-			name: "видимость",
-			description: "Участники смогут видеть приватку?",
-			type: ApplicationCommandOptionType.String,
-			choices: [
-				{ name: "Да", value: "true" },
-				{ name: "Нет", value: "false" },
-			],
-			required: false,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
-	cooldown: 30000,
+	cooldown: 5_000,
 	category: "Приватки",
+	hideHelp: false,
 };

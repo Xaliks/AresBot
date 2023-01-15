@@ -4,21 +4,21 @@
 		"lint": "eslint . --ext .js"
 	},
 	"dependencies": {
-		"@prisma/client": "^4.6.1",
-		"discord.js": "^14.6.0",
+		"@prisma/client": "^4.8.1",
+		"discord.js": "^14.7.1",
 		"erela.js": "^2.4.0",
 		"lavaplayer-track-info": "^2.1.0",
-		"underscore": "^1.13.6",
+		"lodash": "^4.17.21",
 		"ym-api": "^1.2.1"
 	},
 	"devDependencies": {
-		"eslint": "^8.27.0",
+		"eslint": "^8.32.0",
 		"eslint-plugin-json": "^3.1.0",
-		"eslint-plugin-n": "^15.5.1",
+		"eslint-plugin-n": "^15.6.1",
 		"eslint-plugin-prettier": "^4.2.1",
 		"eslint-plugin-promise": "^6.1.1",
-		"prettier": "^2.7.1",
-		"prisma": "^4.6.1"
+		"prettier": "^2.8.3",
+		"prisma": "^4.8.1"
 	},
 	"prisma": {
 		"schema": "system/prisma/schema.prisma"

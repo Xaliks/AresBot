@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandSubcommandBuilder, SlashCommandUserOption, SlashCommandIntegerOption } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	if (
@@ -12,7 +12,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	const VoiceChannel = await bot.database.voiceChannel.findFirst({
-		where: { channelId: interaction.member.voice.channelId },
+		where: { id: interaction.member.voice.channelId },
 	});
 	if (!VoiceChannel) {
 		return bot.functions.error(interaction, "Вы должны находиться в приватке!", {
@@ -29,8 +29,10 @@ module.exports.run = async (interaction) => {
 	}
 
 	const member = interaction.options.getMember("участник");
-	let ban = interaction.options.getString("запретить");
-	ban = ban === "false" ? false : ban === "true" ? true : null;
+	let ban = interaction.options.getInteger("запрет");
+	ban = ban ? ban === 1 : null;
+	let canView = interaction.options.getInteger("видимость");
+	canView = canView ? canView === 1 : null;
 
 	if (!member) {
 		return bot.functions.error(interaction, "Этого пользователя нет на сервере!", {
@@ -44,14 +46,8 @@ module.exports.run = async (interaction) => {
 			messageOptions: { ephemeral: true },
 		});
 	}
-	if (!member.manageable) {
-		return bot.functions.error(interaction, "Я не могу забанить этого участника! У меня нет прав!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
-	}
 
-	if (ban && interaction.member.voice.channelId === member.voice.channelId) {
+	if (interaction.member.voice.channelId === member.voice.channelId) {
 		member.voice.disconnect();
 	}
 
@@ -59,39 +55,68 @@ module.exports.run = async (interaction) => {
 		.edit(member.id, {
 			Connect: !ban,
 			SendMessages: !ban,
+			ViewChannel: !canView,
 		})
-		.then(() => {
+		.then(async (channel) => {
 			bot.functions.success(interaction, `Права ${member} изменены!`, {
 				messageOptions: { ephemeral: true },
+			});
+
+			await bot.database.voiceChannel.update({
+				where: { id: interaction.member.voice.channelId },
+				data: {
+					perms: {
+						set: channel.permissionOverwrites.cache.toJSON().map((data) => {
+							return {
+								...data,
+								allow: BigInt(data.allow.bitfield),
+								deny: BigInt(data.deny.bitfield),
+							};
+						}),
+					},
+				},
 			});
 		});
 };
 
+module.exports.command = new SlashCommandSubcommandBuilder()
+	.setName("ban")
+	.setDescription("Запретить/Разрешить участнику заходить в приватку.")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("участник").setDescription("Участник."))
+	.addIntegerOption(
+		new SlashCommandIntegerOption()
+			.setRequired(true)
+			.setName("запрет")
+			.setDescription("Запретить участнику заходить в приватку?")
+			.setChoices(
+				...[
+					{ name: "Запретить", value: 1 },
+					{ name: "По умолчанию", value: 0 },
+					{ name: "Разрешить", value: 2 },
+				],
+			),
+	)
+	.addIntegerOption(
+		new SlashCommandIntegerOption()
+			.setRequired(false)
+			.setName("видимость")
+			.setDescription("Скрыть приватку от участника?")
+			.setChoices(
+				...[
+					{ name: "Скрыть", value: 1 },
+					{ name: "По умолчанию", value: 0 },
+					{ name: "Показать", value: 2 },
+				],
+			),
+	);
+
 module.exports.help = {
 	topCommandName: "voice",
-	name: "ban",
-	description: "Запретить участнику заходить в приватку.",
-	type: ApplicationCommandOptionType.Subcommand,
-	options: [
-		{
-			name: "участник",
-			description: "Участник.",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-		{
-			name: "запретить",
-			description: "Запретить участнику заходить в приватку?",
-			type: ApplicationCommandOptionType.String,
-			choices: [
-				{ name: "Да", value: "true" },
-				{ name: "По умолчанию", value: "null" },
-				{ name: "Нет", value: "false" },
-			],
-			required: true,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
-	cooldown: 15000,
+	cooldown: 3_000,
 	category: "Приватки",
+	hideHelp: false,
 };

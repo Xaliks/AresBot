@@ -1,4 +1,4 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandUserOption, escapeMarkdown } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 const emojis = require("../../data/emojis.json");
 const activityTypes = require("../../data/activityTypes");
@@ -8,7 +8,7 @@ module.exports.run = async (interaction) => {
 
 	const embed = new Embed()
 		.setAuthor({ name: member.user.tag, iconURL: member.user.displayAvatarURL() })
-		.setThumbnail(member.avatar ? member.avatarURL() : member.user.displayAvatarURL())
+		.setThumbnail(member.displayAvatarURL())
 		.setFooter({ text: `ID: ${member.id}` });
 
 	const clientStatuses = Object.keys(member.presence?.clientStatus || {});
@@ -49,25 +49,23 @@ module.exports.run = async (interaction) => {
 	embed.setColor(member.displayColor);
 	embed.addField("Присоединился к серверу", `<t:${parseInt(member.joinedTimestamp / 1000)}:R>`, true);
 
-	if (!member?.displayColor) embed.setColor(member.user.hexAccentColor);
+	if (!member.displayColor) embed.setColor(member.user.hexAccentColor);
 	embed.addField("Аккаунт создан", `<t:${parseInt(member.user.createdTimestamp / 1000)}:R>`, true);
 
 	return interaction.reply({ embeds: [embed] });
 };
 
-module.exports.help = {
-	name: "user-info",
-	description: "Информация об участнике",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "участник",
-			description: "Участник",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("user-info")
+	.setDescription("Информация об участнике.")
+	.addUserOption(new SlashCommandUserOption().setRequired(false).setName("участник").setDescription("Участник."));
 
-	cooldown: 10000, // 10 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 3_000,
 	category: "Информация",
+	hideHelp: false,
 };

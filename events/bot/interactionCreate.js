@@ -4,12 +4,6 @@ const Logger = require("../../system/structures/Logger");
 const permissions = require("../../data/permissions");
 
 module.exports = async (interaction) => {
-	if (interaction.member && !interaction.member.cache) {
-		interaction.member.cache = await bot.database.member.findFirst({
-			where: { memberId: interaction.user.id },
-		});
-	}
-
 	if (interaction instanceof CommandInteraction) {
 		let name;
 
@@ -51,10 +45,7 @@ module.exports = async (interaction) => {
 			await command.run(interaction);
 		} catch (error) {
 			Logger.error(name, error);
-			bot.functions.error(
-				interaction,
-				"Произошла какая-то внутренняя ошибка! Пожалуйста, свяжитесь с создателем бота.",
-			);
+			bot.functions.error(interaction, "Произошла какая-то внутренняя ошибка! Пожалуйста, свяжитесь с создателем бота.");
 		}
 	} else {
 		if (existsSync(`./interactions/${interaction.customId.split(":").at(0)}.js`)) {

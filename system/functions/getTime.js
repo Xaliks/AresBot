@@ -22,7 +22,7 @@ module.exports = (time) => {
 			case "года":
 			case "лет":
 			case "год":
-				tmp.push(n * 1000 * 60 * 60 * 24 * 365.25);
+				tmp.push(n * 1000 * 60 * 60 * 24 * 365);
 				break;
 			case "days":
 			case "day":

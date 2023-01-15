@@ -1,5 +1,5 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
-const _ = require("underscore");
+const { SlashCommandBuilder, SlashCommandStringOption, escapeMarkdown } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 const answers = [
 	"Да.",
@@ -37,21 +37,23 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "8ball",
-	description: "Хрустальный шар, который отвечает на вопросы",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "вопрос",
-			description: "Вопрос",
-			type: ApplicationCommandOptionType.String,
-			required: true,
-			minLength: 2,
-			maxLength: 500,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("8ball")
+	.setDescription("Хрустальный шар, отвечающий на вопросы.")
+	.addStringOption(
+		new SlashCommandStringOption()
+			.setRequired(true)
+			.setName("вопрос")
+			.setDescription("Вопрос шару.")
+			.setMinLength(2)
+			.setMaxLength(500),
+	);
 
-	cooldown: 10000, // 10 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
 	category: "Фан",
+	hideHelp: false,
 };

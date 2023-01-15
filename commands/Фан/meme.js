@@ -1,6 +1,6 @@
-const { ApplicationCommandType } = require("discord.js");
+const { SlashCommandBuilder } = require("discord.js");
 const { fetch } = require("undici");
-const _ = require("underscore");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -30,11 +30,14 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "meme",
-	description: "Рандомный мем",
-	type: ApplicationCommandType.ChatInput,
+module.exports.command = new SlashCommandBuilder().setName("meme").setDescription("Рандомный мем.");
 
-	cooldown: 5000, // 5 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 3_000,
 	category: "Фан",
+	hideHelp: false,
 };

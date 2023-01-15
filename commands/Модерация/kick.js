@@ -1,4 +1,9 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
+const {
+	SlashCommandBuilder,
+	SlashCommandUserOption,
+	SlashCommandStringOption,
+	PermissionFlagsBits,
+} = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const member = interaction.options.getMember("участник");
@@ -33,25 +38,21 @@ module.exports.run = async (interaction) => {
 	return bot.functions.punish(interaction, 2, member, { reason });
 };
 
-module.exports.help = {
-	name: "kick",
-	description: "Выгнать участника с сервера",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "участник",
-			description: "Участник",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-		{
-			name: "причина",
-			description: "Причина кика",
-			type: ApplicationCommandOptionType.String,
-		},
-	],
-	defaultMemberPermissions: [PermissionFlagsBits.KickMembers],
+module.exports.command = new SlashCommandBuilder()
+	.setName("kick")
+	.setDescription("Выгнать участника с сервера.")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("участник").setDescription("Участник."))
+	.addStringOption(
+		new SlashCommandStringOption().setRequired(false).setName("причина").setDescription("Причина изгнания."),
+	)
+	.setDefaultMemberPermissions(PermissionFlagsBits.KickMembers);
 
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 1_000,
 	category: "Модерация",
 	hideHelp: true,
 };

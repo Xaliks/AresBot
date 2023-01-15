@@ -1,5 +1,5 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
-const _ = require("underscore");
+const { SlashCommandBuilder, SlashCommandUserOption, escapeMarkdown } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -24,58 +24,54 @@ module.exports.run = async (interaction) => {
 
 	let success = true;
 
-	const percents = [10, 20, 25, 30, 50, 66, 70, 90, 95, 100];
+	const percents = [10, 20, 25, 30, 50, 70, 90, 95];
 	for (let i = 0; i < percents.length; i++) {
 		const randomNumber = _.random(10);
 
-		if (randomNumber === 0) {
-			await bot.functions.sleep(1000);
-			success = false;
+		if (randomNumber === 0) success = false;
 
-			break;
-		}
+		_.delay(async () => {
+			if (i === percents.length - 1) {
+				await interaction.editReply({
+					content: `Взламываем ${member}... \`${percents[i]}%\``,
+				});
+			} else {
+				if (!success) {
+					return interaction.editReply({
+						content: `Вы не смогли взломать ${member}...`,
+					});
+				}
 
-		await bot.functions.sleep(500);
-		await interaction.editReply({
-			content: `Взламываем ${member}... \`${percents[i]}%\``,
-		});
+				return interaction.editReply({
+					embeds: [
+						new Embed()
+							.setAuthor({ name: member.user.tag, iconURL: member.user.displayAvatarURL() })
+							.setTitle("Взлом прошёл успешно!")
+							.setDescription(
+								`**${escapeMarkdown(member.user.username)}**
+		> ID: **${member.id}**
+		> Дата создания: **${new Date(member.user.createdTimestamp).toLocaleDateString()}**
+		> **[Ссылка](https://youtu.be/dQw4w9WgXcQ)** на архив с 18+ фотками`,
+							)
+							.setFooter({ text: "Не принимайте это всерьёз!" }),
+					],
+				});
+			}
+		}, 500);
 	}
-
-	if (!success) {
-		return interaction.editReply({
-			content: `Вы не смогли взломать ${member}...`,
-		});
-	}
-
-	return interaction.editReply({
-		embeds: [
-			new Embed()
-				.setAuthor({ name: member.user.tag, iconURL: member.user.displayAvatarURL() })
-				.setTitle("Взлом прошёл успешно!")
-				.setDescription(
-					`**${escapeMarkdown(member.user.username)}**
-> ID: **${member.id}**
-> Дата создания: **${new Date(member.user.createdTimestamp).toLocaleDateString()}**
-> **[Ссылка](https://youtu.be/dQw4w9WgXcQ)** на архив с 18+ фотками`,
-				)
-				.setFooter({ text: "Не принимайте это всерьёз!" }),
-		],
-	});
 };
 
-module.exports.help = {
-	name: "hack",
-	description: "Взлом участников сервера (Шутка)",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "участник",
-			description: "Участник, которого нужно взломать",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("hack")
+	.setDescription("Взлом участников сервера (Шутка).")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("участник").setDescription("Участник."));
 
-	cooldown: 600000, // 1 минута
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 10_000,
 	category: "Фан",
+	hideHelp: false,
 };

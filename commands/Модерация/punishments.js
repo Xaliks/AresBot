@@ -1,11 +1,12 @@
-const { ApplicationCommandType, ApplicationCommandOptionType } = require("discord.js");
-const Embed = require("../../system/structures/Embed");
+const { SlashCommandBuilder, SlashCommandUserOption } = require("discord.js");
+const _ = require("lodash");
 const Paginator = require("../../system/structures/Paginator");
+const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
 	const user = interaction.options.getUser("пользователь") || interaction.user;
 	const Punishments = await bot.database.punishment.findMany({ where: { userId: user.id } });
-	const pages = bot.functions.chunk(Punishments, 3);
+	const pages = _.chunk(Punishments, 4);
 
 	if (!Punishments.length) {
 		return bot.functions.error(
@@ -18,11 +19,7 @@ module.exports.run = async (interaction) => {
 		);
 	}
 
-	const embed = new Embed().setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() }).setFooter({
-		text: `Мутов: ${Punishments.filter((punish) => punish.type === 0).length}  •  Банов: ${
-			Punishments.filter((punish) => punish.type === 1).length
-		}`,
-	});
+	const embed = new Embed().setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() });
 
 	await updateEmbed(pages[0], embed);
 
@@ -52,18 +49,16 @@ async function updateEmbed(page, embed) {
 
 	for (let i = 0; i < page.length; ++i) {
 		const punish = page[i];
-		const moderator = await bot.users.fetch(punish.moderatorId).catch(() => null);
+		const moderator = await bot.users.fetch(punish.moderatorId).catch(_.noop);
 
 		const field = {
-			name: `${punish.caseId} - ${["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punish.type]}`,
-			value: `Модератор: **\`${moderator?.tag || "НЕИЗВЕСТНО"}\`**`,
+			name: `${punish.id} - ${["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punish.type]}`,
+			value: `Время: <t:${parseInt((punish.date - punish.duration) / 1000)}:R> ${
+				punish.duration ? ` /  **\`${bot.functions.time(punish.duration)}\`**` : ""
+			}
+Модератор: **\`${moderator?.tag || "НЕИЗВЕСТНО"}\`**`,
 		};
 
-		if (punish.duration) {
-			field.value = `Время: **\`${bot.functions.time(punish.duration)}\`** / <t:${parseInt(
-				(punish.date - punish.duration) / 1000,
-			)}:R>\n${field.value}`;
-		}
 		if (punish.reason) {
 			field.value += `\nНарушение: \`\`\` ${punish.reason} \`\`\``;
 		}
@@ -72,19 +67,17 @@ async function updateEmbed(page, embed) {
 	}
 }
 
-module.exports.help = {
-	name: "punishments",
-	description: "Нарушения пользователя",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "пользователь",
-			description: "Пользователь",
-			type: ApplicationCommandOptionType.User,
-			required: false,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("punishments")
+	.setDescription("Просмотр нарушений пользователя.")
+	.addUserOption(new SlashCommandUserOption().setRequired(false).setName("пользователь").setDescription("Пользователь."));
 
-	cooldown: 10000, // 10 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 3_000,
 	category: "Модерация",
+	hideHelp: false,
 };

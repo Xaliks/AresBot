@@ -1,4 +1,5 @@
-const { ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
+const { SlashCommandSubcommandBuilder, escapeMarkdown } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 const Paginator = require("../../system/structures/Paginator");
 const emojis = require("../../data/emojis.json");
@@ -33,7 +34,7 @@ module.exports.run = async (interaction) => {
 Длительность: ${duration}`,
 	});
 
-	const pages = bot.functions.chunk(player.queue, 10);
+	const pages = _.chunk(player.queue, 10);
 
 	updateEmbed(pages?.[0] || [], embed, 1, player);
 
@@ -53,7 +54,7 @@ module.exports.run = async (interaction) => {
 
 		totalPages: pages.length,
 		restrictToId: interaction.user.id,
-		collectTime: 60000,
+		collectTime: 60_000,
 		startPage: 1,
 	});
 
@@ -92,11 +93,15 @@ function humanizeTime(ms) {
 	return temp.join(":");
 }
 
+module.exports.command = new SlashCommandSubcommandBuilder().setName("queue").setDescription("Очередь воспроизведения.");
+
 module.exports.help = {
 	topCommandName: "music",
-	name: "queue",
-	description: "Очередь воспроизведения",
-	type: ApplicationCommandOptionType.Subcommand,
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
+	cooldown: 2_000,
 	category: "Музыка",
+	hideHelp: false,
 };

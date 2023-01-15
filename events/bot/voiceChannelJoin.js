@@ -1,8 +1,8 @@
-const { Colors, escapeMarkdown, ChannelType } = require("discord.js");
+const { Colors, escapeMarkdown, ChannelType, PermissionFlagsBits } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports = async (member, channel) => {
-	bot.functions.log("voiceState", {
+	bot.functions.serverLog("voiceState", {
 		embeds: [
 			new Embed()
 				.setTitle("Участник зашёл в голосовой канал")
@@ -24,55 +24,30 @@ module.exports = async (member, channel) => {
 	});
 
 	if (channel.id === process.env.BOT_GUILD_VOICEROOM_CHANNEL) {
-		const channelData = await bot.database.voiceMember.findFirst({
-			where: { memberId: member.id },
+		const createdChannel = await channel.guild.channels.create({
+			type: ChannelType.GuildVoice,
+			parent: process.env.VoiceRoomCategoryId,
+			permissionOverwrites: [
+				{
+					id: member.id,
+					type: 1,
+					allow: [PermissionFlagsBits.Connect, PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages],
+				},
+			],
+			name: `Канал ${member.user.tag}`,
 		});
 
-		const createdChannel = await channel.guild.channels
-			.create({
-				type: ChannelType.GuildVoice,
-				parent: process.env.BOT_GUILD_VOICEROOM_CATEGORY,
-				...channelData,
-				name: channelData?.name || `Канал ${member.nickname || member.user.username}`,
-			})
-			.catch((e) => {
-				member.voice.disconnect();
-				member.user
-					.send(
-						`Ваш ник содержит запрещённые слова для создания канала, либо произошла какая то внутренняя ошибка!\n
-||${e.name || e}||`,
-					)
-					.catch(() => null);
+		try {
+			await member.voice.setChannel(createdChannel);
 
-				console.error(e);
+			await bot.database.voiceChannel.create({
+				data: {
+					id: createdChannel.id,
+					ownerId: member.id,
+				},
 			});
-
-		if (createdChannel) {
-			member.voice
-				.setChannel(createdChannel)
-				.catch((error) => {
-					createdChannel.delete();
-
-					console.error(error);
-
-					return null;
-				})
-				.then(async (member) => {
-					if (!member) return;
-
-					createdChannel.cache = await bot.database.voiceMember.upsert({
-						where: { memberId: member.id },
-						update: { name: createdChannel.name },
-						create: { memberId: member.id, name: createdChannel.name },
-					});
-
-					await bot.database.voiceChannel.create({
-						data: {
-							ownerId: member.id,
-							channelId: createdChannel.id,
-						},
-					});
-				});
+		} catch (error) {
+			await createdChannel.delete();
 		}
 	}
 };

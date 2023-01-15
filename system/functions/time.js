@@ -4,8 +4,8 @@ module.exports = (ms, { shortFormat = false } = {}) => {
 	const seconds = Math.floor((ms / 1000) % 60);
 	const minutes = Math.floor((ms / 1000 / 60) % 60);
 	const hours = Math.floor((ms / 1000 / 60 / 60) % 24);
-	const days = Math.floor((ms / 1000 / 60 / 60 / 24) % 30);
-	const years = Math.floor((ms / 1000 / 60 / 60 / 24 / 30 / 365) % 100);
+	const days = Math.floor((ms / 1000 / 60 / 60 / 24) % 365);
+	const years = Math.floor((ms / 1000 / 60 / 60 / 24 / 365) % 100);
 
 	const text = [];
 

@@ -1,4 +1,9 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
+const {
+	SlashCommandBuilder,
+	SlashCommandUserOption,
+	SlashCommandStringOption,
+	PermissionFlagsBits,
+} = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const member = interaction.options.getMember("участник");
@@ -33,26 +38,19 @@ module.exports.run = async (interaction) => {
 	return bot.functions.punish(interaction, 4, member, { reason });
 };
 
-module.exports.help = {
-	name: "unmute",
-	description: "Размутить участника",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "участник",
-			description: "Участник",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-		{
-			name: "причина",
-			description: "Причина размута",
-			type: ApplicationCommandOptionType.String,
-			required: false,
-		},
-	],
-	defaultMemberPermissions: [PermissionFlagsBits.ModerateMembers],
+module.exports.command = new SlashCommandBuilder()
+	.setName("unmute")
+	.setDescription("Размутить участника")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("участник").setDescription("Участник."))
+	.addStringOption(new SlashCommandStringOption().setRequired(false).setName("причина").setDescription("Причина размута."))
+	.setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers);
 
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 1_000,
 	category: "Модерация",
 	hideHelp: true,
 };

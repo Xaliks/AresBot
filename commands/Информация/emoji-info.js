@@ -1,4 +1,4 @@
-const { ApplicationCommandType, ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandStringOption, SlashCommandBuilder } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -26,19 +26,17 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "emoji-info",
-	description: "Информация об эмодзи",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "эмодзи",
-			description: "Роль",
-			type: ApplicationCommandOptionType.String,
-			required: true,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("emoji-info")
+	.setDescription("Информация об эмодзи.")
+	.addStringOption(new SlashCommandStringOption().setRequired(true).setName("эмодзи").setDescription("Эмодзи."));
 
-	cooldown: 5000, // 5 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 3_000,
 	category: "Информация",
+	hideHelp: false,
 };

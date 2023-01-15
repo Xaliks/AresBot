@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandSubcommandBuilder } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const player = bot.player.get(interaction.guild.id);
@@ -33,11 +33,15 @@ module.exports.run = async (interaction) => {
 	});
 };
 
+module.exports.command = new SlashCommandSubcommandBuilder().setName("shuffle").setDescription("Перемешать очередь.");
+
 module.exports.help = {
 	topCommandName: "music",
-	name: "shuffle",
-	description: "Перемешать очередь",
-	type: ApplicationCommandOptionType.Subcommand,
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
+	cooldown: 3_000,
 	category: "Музыка",
+	hideHelp: false,
 };

@@ -1,4 +1,4 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, escapeMarkdown } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandStringOption, escapeMarkdown } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
@@ -19,21 +19,23 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "112",
-	description: "Вызвать модераторов",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "причина",
-			description: "Причина вызова",
-			type: ApplicationCommandOptionType.String,
-			required: true,
-			minLength: 4,
-			maxLength: 1000,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("112")
+	.setDescription("Вызвать модераторов в текущий канал.")
+	.addStringOption(
+		new SlashCommandStringOption()
+			.setRequired(true)
+			.setName("причина")
+			.setDescription("Причина вызова.")
+			.setMaxLength(1000),
+	);
 
-	cooldown: 3600000, // 1 час
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 60_000,
 	category: "Основное",
+	hideHelp: false,
 };

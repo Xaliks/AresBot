@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandSubcommandBuilder, SlashCommandIntegerOption } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	if (
@@ -12,7 +12,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	const VoiceChannel = await bot.database.voiceChannel.findFirst({
-		where: { channelId: interaction.member.voice.channelId },
+		where: { id: interaction.member.voice.channelId },
 	});
 	if (!VoiceChannel) {
 		return bot.functions.error(interaction, "Вы должны находиться в приватке!", {
@@ -28,49 +28,55 @@ module.exports.run = async (interaction) => {
 		});
 	}
 
-	const newLimit = interaction.options.getInteger("лимит");
+	const userLimit = interaction.options.getInteger("лимит");
 
-	if (newLimit === interaction.member.voice.channel.userLimit) {
-		return bot.functions.error(interaction, "Такое лимит уже стоит!", {
+	if (userLimit > 99 || userLimit < 0) {
+		return bot.functions.error(
+			interaction,
+			"Вы ввели неправильный лимит! Он должен быть не больше **99** и не меньше **0**!",
+			{
+				command: this,
+				messageOptions: { ephemeral: true },
+			},
+		);
+	}
+	if (userLimit === interaction.member.voice.channel.userLimit) {
+		return bot.functions.error(interaction, "Такое лимит участников уже стоит!", {
 			command: this,
 			messageOptions: { ephemeral: true },
 		});
 	}
 
-	return interaction.member.voice.channel
-		.edit({ userLimit: newLimit })
-		.catch((error) => {
-			console.error(error);
-		})
-		.then(async (channel) => {
-			bot.functions.success(interaction, `Вы изменили лимит пользователей в приватке на \`${channel.userLimit}\`!`, {
+	return interaction.member.voice.channel.edit({ userLimit }).then((channel) =>
+		bot.functions.success(
+			interaction,
+			`Вы установили новый лимит участников в приватке \`${channel.name}\` - \`${userLimit}\`!`,
+			{
 				messageOptions: { ephemeral: true },
-			});
-
-			await bot.database.voiceMember.upsert({
-				where: { memberId: interaction.user.id },
-				update: { userLimit: newLimit },
-				create: { memberId: interaction.user.id, name: channel.name, userLimit: newLimit },
-			});
-		});
+			},
+		),
+	);
 };
+
+module.exports.command = new SlashCommandSubcommandBuilder()
+	.setName("limit")
+	.setDescription("Изменить/Убрать лимит участников в приватке.")
+	.addIntegerOption(
+		new SlashCommandIntegerOption()
+			.setRequired(true)
+			.setName("лимит")
+			.setDescription("Новый лимит участников в приватке")
+			.setMinValue(0)
+			.setMaxValue(99),
+	);
 
 module.exports.help = {
 	topCommandName: "voice",
-	name: "limit",
-	description: "Поменять имя приватки",
-	type: ApplicationCommandOptionType.Subcommand,
-	options: [
-		{
-			name: "лимит",
-			description: "Новый лимит пользователей в приватке.",
-			type: ApplicationCommandOptionType.Integer,
-			required: true,
-			minValue: 0,
-			maxValue: 99,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
-	cooldown: 10000,
+	cooldown: 5_000,
 	category: "Приватки",
+	hideHelp: false,
 };

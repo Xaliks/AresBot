@@ -6,7 +6,7 @@ module.exports = (oldMember, newMember) => {
 	if (newMember.user.bot) return;
 
 	if (oldMember.nickname !== newMember.nickname) {
-		bot.functions.log("member", {
+		bot.functions.serverLog("member", {
 			embeds: [
 				new Embed()
 					.setTitle("Никнейм изменён")
@@ -29,7 +29,7 @@ module.exports = (oldMember, newMember) => {
 	const addedRoles = newMember._roles.filter((id) => !oldMember.roles.cache.has(id));
 	const removedRoles = oldMember._roles.filter((id) => !newMember.roles.cache.has(id));
 	if (addedRoles.length || removedRoles.length) {
-		bot.functions.log("member", {
+		bot.functions.serverLog("member", {
 			embeds: [
 				new Embed()
 					.setTitle("Обновлены роли участника")

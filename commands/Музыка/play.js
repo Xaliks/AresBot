@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
+const { SlashCommandSubcommandBuilder, SlashCommandStringOption, PermissionFlagsBits } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	await interaction.deferReply();
@@ -88,20 +88,20 @@ function humanizeTime(ms) {
 	return temp.join(":");
 }
 
+module.exports.command = new SlashCommandSubcommandBuilder()
+	.setName("play")
+	.setDescription("Играть трек.")
+	.addStringOption(
+		new SlashCommandStringOption().setRequired(true).setName("запрос").setDescription("Поиск трека").setMaxLength(25),
+	);
+
 module.exports.help = {
 	topCommandName: "music",
-	name: "play",
-	description: "Играть трек",
-	type: ApplicationCommandOptionType.Subcommand,
-	options: [
-		{
-			name: "запрос",
-			description: "Поиск трека",
-			type: ApplicationCommandOptionType.String,
-			required: true,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
-	cooldown: 3000, // 3 сек
+	cooldown: 2_000,
 	category: "Музыка",
+	hideHelp: false,
 };

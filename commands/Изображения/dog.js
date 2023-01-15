@@ -1,4 +1,4 @@
-const { ApplicationCommandType } = require("discord.js");
+const { SlashCommandBuilder } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 const { fetch } = require("undici");
 
@@ -10,11 +10,14 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "dog",
-	description: "Случайная картинка собаки",
-	type: ApplicationCommandType.ChatInput,
+module.exports.command = new SlashCommandBuilder().setName("dog").setDescription("Случайная картинка собаки.");
 
-	cooldown: 5000, // 5 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 3_000,
 	category: "Изображения",
+	hideHelp: false,
 };

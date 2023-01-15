@@ -1,4 +1,5 @@
 const { ButtonBuilder, ButtonStyle, InteractionResponse } = require("discord.js");
+const _ = require("lodash");
 const error = require("../functions/error");
 
 class Paginator {
@@ -50,14 +51,15 @@ class Paginator {
 		});
 
 		const collector = this.message.createMessageComponentCollector({ time: this.collectTime });
+
 		collector.on("collect", async (interaction) => {
+			if (!buttons.some((button) => button.data.custom_id === interaction.customId)) return;
+
 			if (this.restrictToId && this.restrictToId !== interaction.user.id) {
 				return error(interaction, "Вы должны самостоятельно запустить эту команду, чтобы взаимодействовать с ней!", {
 					messageOptions: { ephemeral: true },
 				});
 			}
-
-			if (!buttons.some((button) => button.data.custom_id === interaction.customId)) return;
 
 			await interaction.deferUpdate();
 
@@ -90,8 +92,8 @@ class Paginator {
 				this.message instanceof InteractionResponse
 					? await this.message.interaction.channel.messages
 							.fetch({ message: this.message.interaction.id, force: true })
-							.catch(() => null)
-					: await this.message.fetch(true).catch(() => null);
+							.catch(_.noop)
+					: await this.message.fetch(true).catch(_.noop);
 
 			if (!message) return;
 

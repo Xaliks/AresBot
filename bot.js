@@ -21,11 +21,12 @@ global.bot = new Client({
 	],
 	makeCache: Options.cacheWithLimits({
 		...Options.defaultMakeCacheSettings,
-		MessageManager: 10,
+		MessageManager: 2,
 	}),
 	failIfNotExists: false,
 });
-global.bot.player = new Manager({
+
+bot.player = new Manager({
 	plugins: [new YandexMusic()],
 	nodes: lavalinkNodes,
 	send(id, payload) {
@@ -33,11 +34,11 @@ global.bot.player = new Manager({
 		if (guild) guild.shard.send(payload);
 	},
 });
-global.bot.commands = new Collection();
-global.bot.timestamps = new Map();
-global.bot.temp = new Collection();
-global.bot.functions = {};
-global.bot.database = new PrismaClient();
+bot.commands = new Collection();
+bot.timestamps = new Map();
+bot.functions = {};
+bot.temp = new Collection();
+bot.database = new PrismaClient();
 
 for (const category of readdirSync("./events")) {
 	for (const file of readdirSync(`./events/${category}`)) {
@@ -53,36 +54,10 @@ for (const category of readdirSync("./events")) {
 		}
 	}
 }
-console.log(" ");
+
 for (const file of readdirSync("./system/functions/")) {
-	global.bot.functions[file.slice(0, -3)] = require(`./system/functions/${file}`);
+	bot.functions[file.slice(0, -3)] = require(`./system/functions/${file}`);
 }
-
-global.bot.database.$use(async (params, next) => {
-	let result = await next(params);
-
-	if (["update", "upsert", "findFirst"].includes(params.action)) {
-		if (Object.keys(result || {}).length) {
-			switch (params.model) {
-				case "Member": {
-					const member = await bot.guilds.cache.get(process.env.BOT_GUILD).members.fetch(result.memberId);
-					if (!member) break;
-
-					member.cache = result;
-					break;
-				}
-
-				default: {
-					break;
-				}
-			}
-		} else if (params.action === "findFirst") {
-			result = require("./data/defaultModels")[params.model];
-		}
-	}
-
-	return result;
-});
 
 global.bot.on("raw", (d) => global.bot.player.updateVoiceState(d));
 process.on("unhandledRejection", (error) => Logger.error("unhandledRejection", error));

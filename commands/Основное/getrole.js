@@ -1,4 +1,10 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle } = require("discord.js");
+const {
+	SlashCommandBuilder,
+	SlashCommandStringOption,
+	SlashCommandAttachmentOption,
+	ButtonBuilder,
+	ButtonStyle,
+} = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 const aresRoles = require("../../data/aresRoles");
 
@@ -21,24 +27,16 @@ module.exports.run = async (interaction) => {
 	const screenshot = interaction.options.getAttachment("скриншот");
 
 	if (!nickname) {
-		return bot.functions.error(
-			interaction,
-			"Вы используете недопустимый ник! Используйте **только** латинские символы!",
-			{
-				command: this,
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.error(interaction, "Вы используете недопустимый ник! Используйте **только** латинские символы!", {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
 	}
 	if (!screenshot.height || !screenshot.width) {
-		return bot.functions.error(
-			interaction,
-			"Вы указали не **скриншот**, или такой формат картинки не поддерживается!",
-			{
-				command: this,
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.error(interaction, "Вы указали не **скриншот**, или такой формат картинки не поддерживается!", {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
 	}
 
 	await interaction.member.edit({
@@ -80,36 +78,41 @@ module.exports.run = async (interaction) => {
 	});
 };
 
-module.exports.help = {
-	name: "getrole",
-	description: "Получить роль с вашим донатом на сервере",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "никнейм",
-			description: "Ваш никнейм",
-			type: ApplicationCommandOptionType.String,
-			required: true,
-			minLength: 3,
-			maxLength: 20,
-		},
-		{
-			type: ApplicationCommandOptionType.String,
-			name: "донат",
-			description: "Выберите ваш донат",
-			choices: Object.entries(aresRoles.ids).map(([id, name]) => {
-				return { name, value: id };
-			}),
-			required: true,
-		},
-		{
-			type: ApplicationCommandOptionType.Attachment,
-			name: "скриншот",
-			description: "Прикрепите скриншот меню справа (где виден никнейм и донат)",
-			required: true,
-		},
-	],
+module.exports.command = new SlashCommandBuilder()
+	.setName("getrole")
+	.setDescription("Получить роль с вашим донатом на сервере AresMine.")
+	.addStringOption(
+		new SlashCommandStringOption()
+			.setRequired(true)
+			.setName("никнейм")
+			.setDescription("Ваш никнейм на сервере AresMine.")
+			.setMinLength(3)
+			.setMaxLength(20),
+	)
+	.addStringOption(
+		new SlashCommandStringOption()
+			.setRequired(true)
+			.setName("донат")
+			.setDescription("Выберите ваш донат на сервере AresMine.")
+			.setChoices(
+				...Object.entries(aresRoles.ids).map(([id, name]) => {
+					return { name, value: id };
+				}),
+			),
+	)
+	.addAttachmentOption(
+		new SlashCommandAttachmentOption()
+			.setRequired(true)
+			.setName("скриншот")
+			.setDescription("Прикрепите скриншот меню справа, где виден никнейм и донат."),
+	);
 
-	cooldown: 10800000, // 3 часа
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 10_800_000,
 	category: "Основное",
+	hideHelp: false,
 };

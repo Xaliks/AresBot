@@ -1,4 +1,4 @@
-const { ApplicationCommandType, Constants, ChannelType, time } = require("discord.js");
+const { SlashCommandBuilder, Constants, ChannelType, time } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 const emojis = require("../../data/emojis.json");
 const verificationLevels = {
@@ -83,11 +83,14 @@ ${emojis.moderationLevel} Уровень верификации: **\`${verificat
 	});
 };
 
-module.exports.help = {
-	name: "server-info",
-	description: "Информация о сервере",
-	type: ApplicationCommandType.ChatInput,
+module.exports.command = new SlashCommandBuilder().setName("server-info").setDescription("Информация о сервере.");
 
-	cooldown: 10000, // 10 сек
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: 5_000,
 	category: "Информация",
+	hideHelp: false,
 };

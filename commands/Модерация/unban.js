@@ -1,4 +1,9 @@
-const { ApplicationCommandType, ApplicationCommandOptionType, PermissionFlagsBits } = require("discord.js");
+const {
+	SlashCommandBuilder,
+	SlashCommandUserOption,
+	SlashCommandStringOption,
+	PermissionFlagsBits,
+} = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const user = interaction.options.getUser("пользователь");
@@ -22,26 +27,19 @@ module.exports.run = async (interaction) => {
 	return bot.functions.punish(interaction, 5, user, { reason });
 };
 
-module.exports.help = {
-	name: "unban",
-	description: "Разбанить участника",
-	type: ApplicationCommandType.ChatInput,
-	options: [
-		{
-			name: "пользователь",
-			description: "Пользователь",
-			type: ApplicationCommandOptionType.User,
-			required: true,
-		},
-		{
-			name: "причина",
-			description: "Причина разбана",
-			type: ApplicationCommandOptionType.String,
-			required: false,
-		},
-	],
-	defaultMemberPermissions: [PermissionFlagsBits.BanMembers],
+module.exports.command = new SlashCommandBuilder()
+	.setName("unban")
+	.setDescription("Разбанить пользователя")
+	.addUserOption(new SlashCommandUserOption().setRequired(true).setName("пользователь").setDescription("Пользователь."))
+	.addStringOption(new SlashCommandStringOption().setRequired(false).setName("причина").setDescription("Причина разбана."))
+	.setDefaultMemberPermissions(PermissionFlagsBits.BanMembers);
 
+module.exports.help = {
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
+
+	cooldown: null,
 	category: "Модерация",
 	hideHelp: true,
 };

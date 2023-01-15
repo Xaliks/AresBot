@@ -1,4 +1,4 @@
-const { ApplicationCommandOptionType } = require("discord.js");
+const { SlashCommandSubcommandBuilder, SlashCommandIntegerOption } = require("discord.js");
 
 module.exports.run = async (interaction) => {
 	const mode = interaction.options.getInteger("режим");
@@ -54,24 +54,30 @@ module.exports.run = async (interaction) => {
 	});
 };
 
+module.exports.command = new SlashCommandSubcommandBuilder()
+	.setName("repeat")
+	.setDescription("Установить режим повтора трека/очереди.")
+	.addIntegerOption(
+		new SlashCommandIntegerOption()
+			.setRequired(true)
+			.setName("режим")
+			.setDescription("Режим повтора воспроизведения.")
+			.setChoices(
+				...[
+					{ name: "Отключить режим повтора", value: 0 },
+					{ name: "Повтор очереди воспроизведения", value: 1 },
+					{ name: "Повтор текущей композиции", value: 2 },
+				],
+			),
+	);
+
 module.exports.help = {
 	topCommandName: "music",
-	name: "repeat",
-	description: "Установить режим повтора трека/очереди",
-	type: ApplicationCommandOptionType.Subcommand,
-	options: [
-		{
-			name: "режим",
-			description: "Режим повтора воспроизведения",
-			type: ApplicationCommandOptionType.Integer,
-			choices: [
-				{ name: "Отключить режим повтора", value: 0 },
-				{ name: "Повтор очереди воспроизведения", value: 1 },
-				{ name: "Повтор текущей композиции", value: 2 },
-			],
-			required: true,
-		},
-	],
+	name: this.command.name,
+	description: this.command.description,
+	memberPermissions: this.command.default_member_permissions,
 
+	cooldown: 2_000,
 	category: "Музыка",
+	hideHelp: false,
 };

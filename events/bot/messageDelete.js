@@ -20,7 +20,7 @@ module.exports = (message) => {
 		});
 	}
 
-	bot.functions.log("message", {
+	bot.functions.serverLog("message", {
 		embeds: [
 			new Embed()
 				.setTitle("Сообщение удалено")
