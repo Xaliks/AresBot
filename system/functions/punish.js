@@ -12,9 +12,9 @@ module.exports = async (
 ) => {
 	await interaction.deferReply();
 
-	const lastGuildPunishment = await bot.database.punishment.findFirst({ orderBy: { date: "desc" } });
+	const lastGuildPunishment = await bot.database.punishment.findFirst({ orderBy: { caseId: "desc" } });
 	const punishment = {
-		id: lastGuildPunishment?.id + 1 || 1,
+		caseId: lastGuildPunishment?.caseId + 1 || 1,
 		type: ["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][type],
 		color: [Colors.Yellow, Colors.Red, Colors.Orange, null, Colors.Green, Colors.Green][type],
 	};
@@ -116,7 +116,7 @@ module.exports = async (
 							iconURL: interaction.user.displayAvatarURL(),
 						})
 						.setDescription(punishment.memberDescription)
-						.setFooter({ text: String(punishment.id) })
+						.setFooter({ text: String(punishment.caseId) })
 						.setColor(punishment.color),
 				],
 			})
@@ -146,7 +146,7 @@ module.exports = async (
 								.setDescription(
 									`**Участник**: ${member} (${escapeMarkdown(member.user?.tag || member.tag)} \`${member.id}\`)`,
 								)
-								.setFooter({ text: String(punishment.id) })
+								.setFooter({ text: String(punishment.caseId) })
 								.setColor(Colors.Green),
 						],
 					});
@@ -179,7 +179,7 @@ module.exports = async (
 				})
 				.setTitle(punishment.type)
 				.setDescription(punishment.description)
-				.setFooter({ text: String(punishment.id) })
+				.setFooter({ text: String(punishment.caseId) })
 				.setColor(punishment.color),
 		],
 	});
@@ -197,14 +197,14 @@ module.exports = async (
 						duration ? `\n**Длительность**: ${time(duration)} / <t:${parseInt((Date.now() + duration) / 1000)}:R>` : ""
 					}${reason ? `\n**Причина**: \`\`\` ${reason} \`\`\`` : ""}`,
 				)
-				.setFooter({ text: String(punishment.id) })
+				.setFooter({ text: String(punishment.caseId) })
 				.setColor(punishment.color),
 		],
 	});
 
 	await bot.database.punishment.create({
 		data: {
-			id: punishment.id,
+			caseId: punishment.caseId,
 			type,
 			reason,
 			duration,
