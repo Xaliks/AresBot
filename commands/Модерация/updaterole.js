@@ -15,7 +15,7 @@ module.exports.run = async (interaction) => {
 	const user = await bot.database.member.findFirst({
 		where: { memberId: member.id },
 	});
-	if (!user.memberId) {
+	if (!user?.memberId) {
 		return bot.functions.error(interaction, "Участник ни разу не подавал заявку на роль!", {
 			command: this,
 			messageOptions: { ephemeral: true },
