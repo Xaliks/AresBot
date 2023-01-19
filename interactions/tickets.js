@@ -4,34 +4,24 @@ module.exports = async (interaction) => {
 	const [, type] = interaction.customId.split(":");
 
 	if (type === "create") {
-		if (bot.temp.has(`tickets_${interaction.values[0]}_${interaction.user.id}`)) {
+		if (bot.temp.has(`tickets_${interaction.user.id}`)) {
 			return interaction.reply({
 				content: "Вы уже открыли тикет! Пожалуйста, дождитесь его закрытия",
 				ephemeral: true,
 			});
 		}
 
-		const thread = await interaction.channel.threads
-			.create({
-				name: `Тикет ${interaction.user.username}`,
-				type: ChannelType.GuildPrivateThread,
-				invitable: false,
-			})
-			.catch(() => {
-				interaction.reply({
-					content: "Тикеты временно не работают, т.к. у сервера нет 2 уровня буста.",
-					ephemeral: true,
-				});
+		const thread = await interaction.channel.threads.create({
+			name: `Тикет ${interaction.user.username}`,
+			type: ChannelType.PrivateThread,
+			invitable: false,
+		});
 
-				return null;
-			});
-		if (!thread) return;
+		bot.temp.set(`tickets_${interaction.user.id}`, thread.id);
 
-		bot.temp.set(`tickets_${interaction.values[0]}_${interaction.user.id}`, thread.id);
-
-		interaction.reply({ content: `Вы открыли тикет! ${thread}`, ephemeral: true });
+		await interaction.reply({ content: `Вы открыли тикет! ${thread}`, ephemeral: true });
 		await thread.send({
-			content: `<@&${process.env[`BOT_GUILD_ROLES_TICKETS_${interaction.values[0].toUpperCase()}`]}>
+			content: `<@522067199867879426>
 > ${interaction.member}, опишите тему обращения`,
 			components: [
 				{
@@ -47,11 +37,7 @@ module.exports = async (interaction) => {
 	if (type === "close") {
 		const creator = bot.temp.findKey((value) => value === interaction.channelId);
 
-		if (
-			![process.env.BOT_GUILD_ROLES_TICKETS_MINECRAFT, process.env.BOT_GUILD_ROLES_TICKETS_DISCORD].some((id) =>
-				interaction.member._roles.includes(id),
-			)
-		) {
+		if (interaction.user.id !== "522067199867879426") {
 			return interaction.reply({ content: "Вы не можете закрыть тикет!", ephemeral: true });
 		}
 
