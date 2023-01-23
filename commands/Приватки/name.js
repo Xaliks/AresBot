@@ -28,8 +28,14 @@ module.exports.run = async (interaction) => {
 		});
 	}
 
-	const newName = interaction.options.getString("имя");
+	const newName = interaction.options.getString("имя").trim();
 
+	if (!newName) {
+		return bot.functions.error(interaction, "Название не может быть пустым!", {
+			command: this,
+			messageOptions: { ephemeral: true },
+		});
+	}
 	if (newName === interaction.member.voice.channel.name) {
 		return bot.functions.error(interaction, "Такое название уже стоит!", {
 			command: this,
