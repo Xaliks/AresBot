@@ -3,7 +3,6 @@ const { fetch } = require("undici");
 const aresRoles = require("../../data/aresRoles");
 
 module.exports.run = async (interaction) => {
-	if (interaction.user.id !== "700242512660398134") return;
 	const member = interaction.options.getMember("участник");
 	if (!member) {
 		return bot.functions.error(interaction, "Что-то произошло! Похоже, что пользователя нет на сервере!", {
