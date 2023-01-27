@@ -30,12 +30,6 @@ module.exports.run = async (interaction) => {
 
 	const newName = interaction.options.getString("имя").trim();
 
-	if (!newName) {
-		return bot.functions.error(interaction, "Название не может быть пустым!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
-	}
 	if (newName === interaction.member.voice.channel.name) {
 		return bot.functions.error(interaction, "Такое название уже стоит!", {
 			command: this,
@@ -50,7 +44,19 @@ module.exports.run = async (interaction) => {
 				messageOptions: { ephemeral: true },
 			}),
 		)
-		.catch(console.error);
+		.catch((error) => {
+			if (error.code === 50035) {
+				return bot.functions.error(
+					interaction,
+					`**\` ${newName} \`** Не может быть установлено как новое название канала!`,
+					{
+						messageOptions: { ephemeral: true },
+					},
+				);
+			}
+
+			console.error(error);
+		});
 };
 
 module.exports.command = new SlashCommandSubcommandBuilder()
