@@ -2,10 +2,10 @@
 	"lavalinkNodes": [
 		{
 			"identifier": "1",
-			"host": "lavalink.oops.wtf",
-			"port": 80,
+			"host": "ssl.freelavalink.ga",
+			"port": 443,
 			"password": "www.freelavalink.ga",
-			"secure": false
+			"secure": true
 		}
 	]
 }
