@@ -4,7 +4,8 @@ module.exports = async (message) => {
 	if (["1023142950059921428", "958283062083461131"].includes(message.channel.id)) {
 		if (
 			message.channel.permissionsFor(message.author.id).has(PermissionFlagsBits.Administrator) ||
-			message.channel.permissionsFor(message.author.id).has(PermissionFlagsBits.ManageGuild)
+			message.channel.permissionsFor(message.author.id).has(PermissionFlagsBits.ManageGuild) ||
+			message.author.bot
 		) {
 			return;
 		}
