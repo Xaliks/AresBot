@@ -44,7 +44,7 @@ module.exports.run = async (interaction) => {
 		roles: interaction.member._roles.filter((roleId) => !aresRoles.ids[roleId]),
 	});
 	await interaction.guild.channels.cache.get("1002658016681807952").send({
-		content: `<@741715469022658591>\nПринимаем заявку от ${interaction.user}?`,
+		content: `<@967342569535176794>\nПринимаем заявку от ${interaction.user}?`,
 		embeds: [
 			new Embed()
 				.setColor(role.color)
