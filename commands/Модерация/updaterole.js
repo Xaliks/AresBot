@@ -28,7 +28,7 @@ module.exports.run = async (interaction) => {
 		const productId = aresRoles.products[roleId];
 		if (productId) {
 			const data = await fetch(
-				`https://api.aresmine.ru:8080/payments/price?user=${user.aresNickname}&productId=${productId}`,
+				`https://site.aresmine.ru:8080/payments/price?user=${user.aresNickname}&productId=${productId}`,
 			).then((data) => data.json());
 
 			if (data.finalPrice === 0) {

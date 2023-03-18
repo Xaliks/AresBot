@@ -19,7 +19,7 @@ module.exports = async (client) => {
 	await unbanBanned(guild);
 
 	setInterval(async () => {
-		const donates = await fetch("https://api.aresmine.ru:8080/orders/last/15").then((data) => data.json());
+		const donates = await fetch("https://site.aresmine.ru:8080/orders/last/15").then((data) => data.json());
 
 		for (const donate of donates) {
 			const roleId = Object.entries(aresRoles.ids).find(([, name]) => name.toUpperCase() === donate.productName)?.[0];
