@@ -91,9 +91,7 @@ function humanizeTime(ms) {
 module.exports.command = new SlashCommandSubcommandBuilder()
 	.setName("play")
 	.setDescription("Играть трек.")
-	.addStringOption(
-		new SlashCommandStringOption().setRequired(true).setName("запрос").setDescription("Поиск трека").setMaxLength(25),
-	);
+	.addStringOption(new SlashCommandStringOption().setRequired(true).setName("запрос").setDescription("Поиск трека"));
 
 module.exports.help = {
 	topCommandName: "music",

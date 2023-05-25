@@ -2,12 +2,11 @@
 // eslint-disable-next-line prettier/prettier
 require("node:fs").readFileSync("./.env").toString().split("\n").map(str => str.replace(/((?<!\\)#.*)|(?<!\\)\\/g, "")).filter(x => x[0] && x[1]).map(arr => [arr.split("=")[0], arr.split("=").slice(1).join("=")].map(val => val.endsWith("\r") ? val.slice(0, -1) : val).map(val => val.trim()).map(val => (val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'")) ? val.slice(1, -1) : val)).map(([key, value]) => process.env[key] = value);
 
-const { Client, GatewayIntentBits, Collection, Options } = require("discord.js");
+const { Client, GatewayIntentBits, Collection } = require("discord.js");
 const { readdirSync } = require("node:fs");
 const { PrismaClient } = require("@prisma/client");
-const { Manager } = require("erela.js");
 const { lavalinkNodes } = require("./config.json");
-const { YandexMusic } = require("./system/structures/YandexMusicPlugin");
+const { Manager } = require("./system/structures/Erela");
 const Logger = require("./system/structures/Logger");
 
 global.bot = new Client({
@@ -19,15 +18,10 @@ global.bot = new Client({
 		GatewayIntentBits.GuildVoiceStates,
 		GatewayIntentBits.MessageContent,
 	],
-	makeCache: Options.cacheWithLimits({
-		...Options.defaultMakeCacheSettings,
-		MessageManager: 2,
-	}),
 	failIfNotExists: false,
 });
 
 bot.player = new Manager({
-	plugins: [new YandexMusic()],
 	nodes: lavalinkNodes,
 	send(id, payload) {
 		const guild = global.bot.guilds.cache.get(id);

@@ -2,10 +2,10 @@
 	"lavalinkNodes": [
 		{
 			"identifier": "1",
-			"host": "ssl.freelavalink.ga",
-			"port": 443,
-			"password": "www.freelavalink.ga",
-			"secure": true
+			"host": "d6.apexnodes.xyz",
+			"port": 20185,
+			"password": "AresBot haha",
+			"secure": false
 		}
 	]
 }

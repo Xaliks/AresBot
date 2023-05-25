@@ -6,6 +6,18 @@ module.exports = (payload) => {
 		if (!player) return;
 
 		const voiceChannel = bot.channels.cache.get(player.voiceChannel);
+
+		if (!voiceChannel) {
+			const textChannel = bot.channels.cache.get(player.textChannel);
+
+			textChannel.send({
+				content: "` ⏹️ ` Меня кикнули из голосового канала! Воспроизведение окончено!",
+			});
+			player.message.delete().catch(() => null);
+
+			return player.destroy();
+		}
+
 		if (voiceChannel.members.size === 1) {
 			const textChannel = bot.channels.cache.get(player.textChannel);
 
