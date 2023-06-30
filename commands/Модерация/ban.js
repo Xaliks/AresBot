@@ -6,59 +6,56 @@ const {
 	PermissionFlagsBits,
 	escapeMarkdown,
 } = require("discord.js");
+const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
 	const { user, member } = interaction.options.get("пользователь");
-	const duration = bot.functions.getTime(interaction.options.getString("время"));
+	const [reason, duration] = interaction.options.getString("причина").split(":");
 	const deleteDays = interaction.options.getInteger("дни");
-	const reason = interaction.options.getString("причина");
 
 	if (!user) {
-		return bot.functions.error(interaction, "Этого пользователя не существует!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
-	}
-	if (duration === null) {
-		return bot.functions.error(interaction, "Введите правильное время!\nПример: `1d`, `30мин`, `10 часов`", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Этого пользователя не существует!", { command: this });
 	}
 
-	const guildBans = await bot.guilds.cache.get(process.env.BOT_GUILD).bans.fetch({ cache: true });
-	if (guildBans.has(user.id)) {
-		return bot.functions.error(interaction, `**${escapeMarkdown(user.tag)}** уже в бане!`, {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+	if (interaction.guild.bans.cache.has(user.id)) {
+		return bot.functions.error(interaction, `**${escapeMarkdown(user.username)}** уже в бане!`, { command: this });
 	}
 	if (user.bot) {
-		return bot.functions.error(interaction, "Это бот! Его нельзя забанить!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Это бот! Его нельзя забанить!", { command: this });
 	}
 	if (user.id === interaction.member.id) {
-		return bot.functions.error(interaction, "Нельзя забанить себя!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Нельзя забанить себя!", { command: this });
 	}
 	if (member && !member.moderatable) {
-		return bot.functions.error(interaction, "Я не могу забанить этого участника!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Я не могу забанить этого участника!", { command: this });
 	}
 	if (member?.roles.highest.position >= interaction.member.roles.highest.position) {
-		return bot.functions.error(interaction, "У этого участника роль выше или идентична вашей!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "У этого участника роль выше или идентична вашей!", { command: this });
 	}
 
-	return bot.functions.punish(interaction, 1, user, { reason, duration, deleteDays });
+	await interaction.deferReply();
+
+	const punishment = await bot.functions.punish("ban", interaction.user, user, {
+		reason,
+		duration: parseInt(duration) || undefined,
+		incrementTime: false,
+		extra: { deleteDays },
+	});
+	const endTimestamp = parseInt((Date.now() + punishment.duration) / 1000);
+	const startTimestamp = parseInt(Date.now() / 1000);
+
+	const embed = new Embed()
+		.setColor(punishment.color)
+		.setTitle(punishment.name)
+		.setDescription(
+			`Участнику ${user} был выдан бан ${
+				punishment.duration ? `до <t:${endTimestamp}:f> (<t:${endTimestamp}:R>)` : `от <t:${startTimestamp}:f>`
+			}
+\`\`\`${punishment.reason}\`\`\``,
+		)
+		.setFooter({ text: `#${punishment.id}` });
+
+	return interaction.editReply({ embeds: [embed] });
 };
 
 module.exports.command = new SlashCommandBuilder()

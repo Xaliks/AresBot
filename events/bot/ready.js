@@ -1,93 +1,167 @@
-const { SlashCommandBuilder, Colors, escapeMarkdown, time, SlashCommandSubcommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandSubcommandBuilder } = require("discord.js");
 const { fetch } = require("undici");
 const { readdirSync } = require("node:fs");
-const Embed = require("../../system/structures/Embed");
+const _ = require("lodash");
 const Logger = require("../../system/structures/Logger");
-const aresRoles = require("../../data/aresRoles");
+const Embed = require("../../system/structures/Embed");
 
-module.exports = async (client) => {
-	Logger.log("BOT", `Зашёл как ${client.user.tag}!`);
-	console.log(" ");
+module.exports = async (client, isReload = false) => {
+	if (!isReload) {
+		Logger.devLog("Ready", "Сохранение базы данных в кеш");
+		await bot.database.$transaction(Object.keys(bot.cache).map((collection) => bot.database[collection].findMany()));
 
-	const guild = bot.guilds.cache.get(process.env.BOT_GUILD);
+		const guild = bot.guilds.cache.get(bot.config.GuildId);
 
-	await bot.application.commands.fetch();
-	await bot.player.init(client.user.id);
-	await guild.members.fetch();
+		guild.members.fetch().catch(_.noop);
+		await guild.bans.fetch();
+		await bot.application.commands.fetch();
 
+		loadEvents();
+
+		await bot.player.init(client.user.id);
+
+		await update(guild);
+	} else loadEvents();
+
+	loadFunctions();
 	loadCommands();
-	await unbanBanned(guild);
+	reloadInteractions();
 
-	setInterval(async () => {
-		const donates = await fetch("https://site.aresmine.ru:8080/orders/last/15").then((data) => data.json());
-
-		for (const donate of donates) {
-			const roleId = Object.entries(aresRoles.ids).find(([, name]) => name.toUpperCase() === donate.productName)?.[0];
-			if (!roleId) return;
-
-			const user = await bot.database.member.findFirst({
-				where: {
-					aresNickname: donate.userName,
-				},
-			});
-			if (!user) return;
-
-			const member = guild.members.cache.get(user.memberId);
-			if (member) {
-				member.edit({
-					aresNickname: `${donate.userName}*`,
-					roles: member._roles.filter((roleId) => !(roleId in aresRoles.ids)).concat(roleId),
-				});
-			}
-		}
-	}, 30000);
+	Logger.log("Bot", `${client.user.username} запущен!`);
 };
 
-// Разбан забаненных
-async function unbanBanned(guild) {
-	const guildBans = await guild.bans.fetch();
-	const bannedUsers = await bot.database.punishment.findMany({
-		orderBy: { caseId: "desc" },
-		where: { type: 1, duration: { gt: 0 } },
-		distinct: ["userId"], // фильтр уникальных userId
-	});
+async function update(guild) {
+	removePunishments();
+	await updateOrders(guild);
 
-	for (const punishment of bannedUsers) {
-		const guildBan = guildBans.get(punishment.userId);
-		const bannedBy = await bot.users.fetch(punishment.moderatorId);
+	return setTimeout(() => update(guild), bot.config.BotUpdateCooldown);
+}
 
-		if (guildBan && !guildBan.__timeout) {
-			guildBan.__timeout = await bot.functions.setTimeout(async () => {
-				await bot.functions.serverLog("punishments", {
-					embeds: [
-						new Embed()
-							.setAuthor({
-								name: guildBan.user.tag,
-								iconURL: guildBan.user.displayAvatarURL(),
-							})
-							.setTitle("Авто-разбан")
-							.setDescription(
-								`**Участник**: ${guildBan.user} (${escapeMarkdown(guildBan.user.tag)} \`${guildBan.user.id}\`)
-**Забанен**: ${bannedBy} (${escapeMarkdown(bannedBy.tag)} \`${bannedBy.id}\`)
-**Бан был**: ${time(parseInt(punishment.date / 1_000), "R")} | **На**: \`${bot.functions.time(punishment.duration)}\``,
-							)
-							.setFooter({ text: String(punishment.caseId) })
-							.setColor(Colors.Green),
-					],
-				});
+async function updateOrders(guild) {
+	const lastOrders = await fetch("https://site.aresmine.ru:8080/orders/last/15").then((data) => data.json());
 
-				await guild.bans.remove(guildBan.user.id, "Окончание бана");
-			}, punishment.date + punishment.duration - Date.now());
+	for (const rawOrder of lastOrders.sort((a, b) => a.id - b.id)) {
+		const order = {
+			id: rawOrder.id,
+			nickname: rawOrder.userName,
+			productId: rawOrder.productId,
+			productName: rawOrder.productName,
+			promoId: rawOrder.promoId,
+			price: rawOrder.finalPrice,
+			createdAt: new Date(rawOrder.created),
+			paidAt: new Date(rawOrder.paid),
+			selectedServer: rawOrder.selectedServer,
+			serverResponse: rawOrder.response,
+			ip: rawOrder.ip,
+		};
+
+		if (!bot.temp.get("lastOrder")) {
+			const lastMsgs = await guild.channels.cache.get(bot.config.logThreads.orders).messages.fetch();
+
+			const [lastOrderId] = lastMsgs
+				.map((msg) => parseInt(msg.content.match(/#\d+/)?.[0].slice(1)) || 0)
+				.sort((a, b) => b - a);
+
+			bot.temp.set("lastOrder", lastOrderId);
 		}
+
+		if (order.id <= bot.temp.get("lastOrder")) continue;
+		bot.temp.set("lastOrder", order.id);
+
+		const embed = new Embed()
+			.setAuthor({ name: order.nickname, iconURL: `https://minotar.net/avatar/${order.nickname}/100` })
+			.setTitle(order.productName)
+			.addFields(
+				{
+					name: "Цена",
+					value: `${order.price}₽`,
+					inline: true,
+				},
+				{
+					name: "Сервер",
+					value:
+						{ grief: "Классический гриф", hard: "Анархия" }[order.selectedServer] || order.selectedServer || "AresMine",
+					inline: true,
+				},
+				{
+					name: "Ответ от сервера",
+					value: `\`\`\`json\n${order.serverResponse}\n\`\`\``,
+					inline: false,
+				},
+			)
+			.setTimestamp(order.createdAt);
+
+		const cache = bot.cache.users.find((user) => user.aresNickname === order.nickname);
+		if (cache) {
+			const member = await guild.members.fetch(cache.id).catch(_.noop);
+			if (member) {
+				if (_.isEmpty(cache.discordUser)) cache.discordUser = member.user;
+				embed.setFooter({ text: member.user.username, iconURL: member.user.displayAvatarURL() });
+
+				await bot.functions.updateRole(member, cache.aresNickname);
+			}
+		}
+
+		bot.functions.serverLog("orders", {
+			content: `#${order.id}. Оплачен <t:${Math.round(order.paidAt.getTime() / 1_000)}:d> <t:${Math.round(
+				order.paidAt.getTime() / 1_000,
+			)}:T>`,
+			embeds: [embed],
+		});
+	}
+}
+
+// Окончание нарушений
+function removePunishments() {
+	const punishments = [...bot.cache.cases.values()]
+		.filter(
+			(punishment) =>
+				!punishment.ended &&
+				punishment.duration &&
+				punishment.date.getTime() + punishment.duration - Date.now() < bot.config.BotUpdateCooldown,
+		)
+		.sort((punishment1, punishment2) => punishment1.id - punishment2.id);
+
+	for (const punishment of punishments) {
+		let reason = "Окончание мута";
+		if (punishment.type === "ban") reason = "Окончание бана";
+
+		setTimeout(async () => {
+			const { discordUser: moderator } = await bot.functions.makeCache("users", punishment.moderatorId);
+			const { discordUser: punished } = await bot.functions.makeCache("users", punishment.userId);
+
+			await bot.functions.punish(`auto_un${punishment.type}`, moderator, punished, {
+				duration: punishment.duration,
+				reason: punishment.reason ? `${reason} — ${punishment.reason}` : reason,
+				sendMember: false,
+				createCase: false,
+				extra: { caseId: punishment.id, caseDate: punishment.date },
+			});
+		}, punishment.date.getTime() + punishment.duration - Date.now());
+	}
+}
+
+// Загрузка функций
+function loadFunctions() {
+	bot.functions = {};
+
+	for (const file of readdirSync("./system/functions/")) {
+		delete require.cache[require.resolve(`../../system/functions/${file}`)];
+
+		bot.functions[file.slice(0, -3)] = require(`../../system/functions/${file}`);
 	}
 }
 
 // Загрузка команд
 function loadCommands() {
+	bot.commands.clear();
+
 	// Загрузка слэш-команд
 	const subCommands = {};
 	for (const category of readdirSync("./commands")) {
 		for (const file of readdirSync(`./commands/${category}`)) {
+			delete require.cache[require.resolve(`../../commands/${category}/${file}`)];
+
 			const command = require(`../../commands/${category}/${file}`);
 
 			// Это Подкоманда?
@@ -104,4 +178,41 @@ function loadCommands() {
 			else if (command.command instanceof SlashCommandBuilder) bot.commands.set(command.help.name, command);
 		}
 	}
+
+	Logger.devLog("Ready", "Команды загружены");
+}
+
+// Загрузка ивентов
+function loadEvents() {
+	bot.removeAllListeners();
+
+	let count = 0;
+	for (const category of readdirSync("./events")) {
+		for (const file of readdirSync(`./events/${category}`)) {
+			const eventName = file.slice(0, -3);
+
+			try {
+				++count;
+				delete require.cache[require.resolve(`../${category}/${file}`)];
+
+				if (category === "music") bot.player.on(eventName, require(`../${category}/${file}`));
+				else bot.on(eventName, require(`../${category}/${file}`));
+			} catch (error) {
+				Logger.error(`EVENTS / ${eventName}`, error);
+			}
+		}
+	}
+
+	Logger.devLog("Ready", `Загружено ${count} ивентов`);
+}
+
+// Перезагрузка интеракций
+function reloadInteractions() {
+	let count = 0;
+	for (const file of readdirSync("./interactions")) {
+		count++;
+		delete require.cache[require.resolve(`../../interactions/${file}`)];
+	}
+
+	Logger.devLog("Ready", `Перезагружено ${count} интеракций`);
 }

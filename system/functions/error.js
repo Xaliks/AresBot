@@ -1,14 +1,24 @@
 const Embed = require("../structures/Embed");
 
-module.exports = (message, text, { command, messageOptions = {}, embedOptions = {} } = {}) => {
+module.exports = async (message, text, { command, messageOptions = {}, embedOptions = {} } = {}) => {
 	if (command) {
 		bot.timestamps.delete(
 			`${command.help.topCommandName ? `${command.help.topCommandName}-` : ""}${command.help.name}_${message.member.id}`,
 		);
 	}
 
-	return message[message.deferred ? "editReply" : "reply"]({
-		...messageOptions,
-		embeds: [new Embed(embedOptions).setTitle("❌ Ошибка").setDescription(text)],
-	}).catch(console.error);
+	let replyFunction = "reply";
+	if (message.deferred || message.replied) replyFunction = "followUp";
+
+	try {
+		await message[replyFunction]({
+			ephemeral: true,
+			...messageOptions,
+			embeds: [new Embed({ title: "❌ Ошибка", description: text, ...embedOptions })],
+		});
+
+		return true;
+	} catch {
+		return false;
+	}
 };

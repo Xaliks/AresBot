@@ -1,37 +1,34 @@
-const { SlashCommandBuilder, SlashCommandIntegerOption, escapeMarkdown, escapeCodeBlock, Colors } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandIntegerOption, escapeMarkdown, escapeCodeBlock } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
-	const caseId = interaction.options.getInteger("номер");
-	const punishment = await bot.database.punishment.findFirst({ where: { caseId } });
+	const caseNumber = interaction.options.getInteger("номер");
+	const punishment = bot.cache.cases.get(caseNumber);
 
 	if (!punishment) {
-		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseId}\`!`, {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseNumber}\`!`, { command: this });
 	}
 
-	const user = await bot.users.fetch(punishment.userId);
-	const moderator = await bot.users.fetch(punishment.moderatorId);
+	const { discordUser: user } = await bot.functions.makeCache("users", punishment.userId);
+	const { discordUser: moderator } = await bot.functions.makeCache("users", punishment.moderatorId);
 
-	return interaction.reply({
-		embeds: [
-			new Embed()
-				.setColor([Colors.Orange, Colors.Red, "e66400", null, Colors.Green, Colors.Green][punishment.type])
-				.setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
-				.setTitle(["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punishment.type])
-				.setDescription(
-					`Модератор: **${escapeMarkdown(moderator.tag)}**
-Время: ${punishment.duration ? `\`${bot.functions.time(punishment.duration)}\` / ` : ""}<t:${parseInt(
-						punishment.date / 1000,
-					)}:R>
-\`\`\` ${escapeCodeBlock(punishment.reason || "Причина не указана")} \`\`\``,
-				)
-				.setFooter({ text: `Нарушение ${punishment.caseId}` })
-				.setTimestamp(punishment.date),
-		],
-	});
+	const embed = new Embed({ description: "" })
+		.setColor(bot.config.caseColors[punishment.type])
+		.setTitle(bot.config.caseTypes[punishment.type])
+		.setFooter({ text: `${punishment.id}` })
+		.setTimestamp(punishment.date);
+
+	if (user) embed.setAuthor({ name: user.username, iconURL: user.displayAvatarURL() });
+	if (moderator) {
+		embed.data.description += `Модератор: **${escapeMarkdown(moderator.username)}** / **\`${moderator.id}\`**\n`;
+	}
+	if (punishment.duration) {
+		embed.data.description += `Длительность: **\` ${bot.functions.time(punishment.duration)} \`**\n`;
+	}
+
+	embed.data.description += `\`\`\`${escapeCodeBlock(punishment.reason || "Причина не указана")}\`\`\``;
+
+	return interaction.reply({ embeds: [embed] });
 };
 
 module.exports.command = new SlashCommandBuilder()

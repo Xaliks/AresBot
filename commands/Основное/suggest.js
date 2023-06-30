@@ -14,7 +14,7 @@ module.exports.run = async (interaction) => {
 		ephemeral: true,
 	});
 
-	return interaction.guild.channels.cache.get(process.env.GuildSuggestionsChannel).send({
+	return interaction.guild.channels.cache.get(bot.config.SuggestionsChannel).send({
 		allowedMentions: { parse: [] },
 		content: `Новая идея от участника ${interaction.user} / ${escapeMarkdown(interaction.user.tag)} / \`${
 			interaction.user.id

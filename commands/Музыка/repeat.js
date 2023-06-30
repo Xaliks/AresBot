@@ -5,16 +5,10 @@ module.exports.run = async (interaction) => {
 	const player = bot.player.get(interaction.guild.id);
 
 	if (!player) {
-		return bot.functions.error(interaction, "Сейчас ничего не играет!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Сейчас ничего не играет!", { command: this });
 	}
 	if (!interaction.member.voice.channel) {
-		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", { command: this });
 	}
 	if (player.voiceChannel !== interaction.member.voice.channelId) {
 		return bot.functions.error(
@@ -22,7 +16,6 @@ module.exports.run = async (interaction) => {
 			`Я нахожусь в другом голосовом канале! Зайдите в <#${interaction.guild.members.me.voice.channelId}>!`,
 			{
 				command: this,
-				messageOptions: { ephemeral: true },
 			},
 		);
 	}

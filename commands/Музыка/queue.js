@@ -8,10 +8,7 @@ module.exports.run = async (interaction) => {
 	const player = bot.player.get(interaction.guild.id);
 
 	if (!player) {
-		return bot.functions.error(interaction, "Сейчас ничего не играет!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Сейчас ничего не играет!", { command: this });
 	}
 
 	let duration;

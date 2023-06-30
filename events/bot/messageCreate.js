@@ -15,18 +15,29 @@ module.exports = async (message) => {
 
 	if (message.author.id === "700242512660398134" && message.content.startsWith("EVAL")) {
 		try {
-			const evaled = await eval(message.content.slice(5));
+			const evaled = replaceSecrets(
+				require("node:util").inspect(await eval(message.content.slice(4).trim()), { depth: 0, numericSeparator: true }),
+			);
 
-			message.channel.send({
-				content: `\`\`\`js\n${require("node:util").inspect(evaled, {
-					depth: 0,
-					maxArrayLength: null,
-				})}\`\`\``,
-			});
+			if (evaled.length > 1980) {
+				await message.channel.send({ files: [{ name: "result.js", attachment: Buffer.from(evaled) }] });
+			} else await message.channel.send({ content: `\`\`\`js\n${evaled}\`\`\`` });
 		} catch (err) {
-			message.channel.send({
-				content: `\`\`\`bash\n${err.stack}\`\`\``,
-			});
+			const error = replaceSecrets(err.stack);
+
+			if (error.length > 1980) {
+				await message.channel.send({
+					files: [{ name: "result.bash", attachment: Buffer.from(error) }],
+				});
+			} else await message.channel.send({ content: `\`\`\`bash\n${error}\`\`\`` });
 		}
 	}
 };
+
+function replaceSecrets(text) {
+	["BotToken", "MongoDB", "DTFApiKey"].forEach((secret) => {
+		text = text.replaceAll(process.env[secret], secret);
+	});
+
+	return text;
+}

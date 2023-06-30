@@ -4,14 +4,14 @@
 		"lint": "eslint . --ext .js"
 	},
 	"dependencies": {
-		"@prisma/client": "^4.14.1",
+		"@prisma/client": "^4.16.1",
 		"discord.js": "^14.11.0",
 		"lodash": "^4.17.21"
 	},
 	"devDependencies": {
 		"@xaliksss/eslint-config": "^1.0.1",
-		"eslint": "^8.41.0",
-		"prisma": "^4.14.1"
+		"eslint": "^8.43.0",
+		"prisma": "^4.16.1"
 	},
 	"prisma": {
 		"schema": "system/prisma/schema.prisma"

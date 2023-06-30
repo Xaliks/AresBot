@@ -1,216 +1,175 @@
-const { Colors, GuildMember, escapeMarkdown } = require("discord.js");
+const { GuildMember, escapeMarkdown } = require("discord.js");
 const _ = require("lodash");
 const Embed = require("../structures/Embed");
 const time = require("./time");
 const serverLog = require("./serverLog");
 
-module.exports = async (
-	interaction,
-	type, // 0 - Мут; 1 - Бан; 2 - Кик; 3 - Варн; 4 - Размут; 5 - Разбан
+async function punish(
+	type,
+	moderator,
 	member,
-	{ reason, duration, deleteDays } = {},
-) => {
-	await interaction.deferReply();
+	{ reason, duration, sendMember = true, sendLog = true, createCase = true, incrementTime = true, extra = {} } = {},
+) {
+	const guild = bot.guilds.cache.get(bot.config.GuildId);
 
-	const lastGuildPunishment = await bot.database.punishment.findFirst({ orderBy: { caseId: "desc" } });
-	const punishment = {
-		caseId: lastGuildPunishment?.caseId + 1 || 1,
-		type: ["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][type],
-		color: [Colors.Yellow, Colors.Red, Colors.Orange, null, Colors.Green, Colors.Green][type],
+	let user = member;
+	if (!(member instanceof GuildMember)) member = await guild.members.fetch(member).catch(_.noop);
+	if (member instanceof GuildMember) user = member.user;
+	if (!user.id) user = await bot.users.fetch(user).catch(_.noop);
+
+	const toMemberDescriptions = {
+		mute: `Вас замутили на сервере **${guild.name}**!`,
+		warn: `Вам выдали предупреждение на сервере **${guild.name}**!`,
+		kick: `Вы были изгнаны с сервера **${guild.name}**!`,
+		ban: `Вы были забанены на сервере **${guild.name}**!`,
+		unmute: `Вы были размучены на сервере **${guild.name}**!`,
 	};
 
-	if (type === 0) {
-		punishment.description = `Участник ${member} снова сможет писать в чат <t:${parseInt(
-			(Date.now() + duration) / 1000,
-		)}:R>.`;
-		punishment.memberDescription = `Вас замутили на сервере **${
-			interaction.guild.name
-		}**! Вы снова сможете писать в чат <t:${parseInt((Date.now() + duration) / 1000)}:R>.`;
-		if (reason) {
-			punishment.description += `\nПричина \`\`\` ${reason} \`\`\``;
-			punishment.memberDescription += `\nПричина \`\`\` ${reason} \`\`\``;
+	const action = {
+		id: extra.caseId || (bot.cache.cases.last().id || 0) + 1,
+		type,
+		moderatorId: moderator.id,
+		userId: user?.id || user,
+		name: bot.config.caseTypes[type],
+		color: bot.config.caseColors[type],
+		duration,
+		reason: reason || "Причина не указана",
+		toMember: toMemberDescriptions[type],
+		logReason: `${moderator.username} — ${reason || "Причина не указана"}`,
+		date: new Date(),
+	};
+
+	if (action.duration) {
+		if (incrementTime) {
+			const punishmentCount =
+				bot.cache.cases.filter(
+					(punishment) =>
+						punishment.userId === action.userId && punishment.reason === action.reason && punishment.type !== "warn",
+				).size + 1;
+
+			action.duration *= punishmentCount / 2; // Умножаем на количество действий пользователя с такой же причиной
+			action.duration = Math.round(action.duration); // Округляем
 		}
+
+		action.toMember += `\n> Окончание: <t:${parseInt((Date.now() + action.duration) / 1000)}:R>`;
+		action.logReason += `; Окончание ${new Date(Date.now() + action.duration).toLocaleString("ru-RU")}`;
 	}
-
-	if (type === 1) {
-		if (member instanceof GuildMember) {
-			member = member.user;
-			punishment.description = `Пользователь **${escapeMarkdown(member.tag)}** был забанен`;
-
-			punishment.memberDescription = `Вы были забанены на сервере **${interaction.guild.name}**!`;
-		} else {
-			member = await bot.users.fetch(member);
-			punishment.description = `Пользователь **${escapeMarkdown(member.tag)}** был забанен`;
-		}
-
-		if (duration) {
-			punishment.description += `! Разбан <t:${parseInt((Date.now() + duration) / 1000)}:R>`;
-			if (punishment.memberDescription) {
-				punishment.memberDescription += `! Разбан <t:${parseInt((Date.now() + duration) / 1000)}:R>`;
-			}
-		} else {
-			punishment.description += " навсегда!";
-
-			if (punishment.memberDescription) {
-				punishment.memberDescription += " навсегда!";
-			}
-		}
-		if (reason) {
-			punishment.description += `\nПричина \`\`\` ${reason} \`\`\``;
-
-			if (punishment.memberDescription) {
-				punishment.memberDescription += `\nПричина \`\`\` ${reason} \`\`\``;
-			}
-		}
-	}
-
-	if (type === 2) {
-		punishment.description = `Участник ${member} был изгнан с сервера!`;
-		punishment.memberDescription = `Вас выгнали с сервера **${interaction.guild.name}**!`;
-
-		if (reason) {
-			punishment.description += `\nПричина \`\`\` ${reason} \`\`\``;
-			punishment.memberDescription += `\nПричина \`\`\` ${reason} \`\`\``;
-		}
-	}
-
-	if (type === 3) {
-		punishment.description = `Участнику ${member} было выдано предупреждение!`;
-		punishment.memberDescription = "Вам выдали предупреждение!";
-
-		if (reason) {
-			punishment.description += `\nПричина \`\`\` ${reason} \`\`\``;
-			punishment.memberDescription += `\nПричина \`\`\` ${reason} \`\`\``;
-		}
-	}
-
-	if (type === 4) {
-		punishment.description = `Участник ${member} был размучен!`;
-		punishment.memberDescription = `Вы были размучены на сервере **${interaction.guild.name}**!`;
-		if (reason) {
-			punishment.description += `\nПричина \`\`\` ${reason} \`\`\``;
-			punishment.memberDescription += `\nПричина \`\`\` ${reason} \`\`\``;
-		}
-	}
-
-	if (type === 5) {
-		const user = await interaction.guild.bans.remove(
-			member.id,
-			`${interaction.user.tag} — ${reason || "Причина не указана"}`,
-		);
-
-		punishment.description = `Пользователь **${escapeMarkdown(user.tag)}** был разбанен!`;
-		if (reason) {
-			punishment.description += `\nПричина \`\`\` ${reason} \`\`\``;
-		}
-	}
+	action.toMember += `\nПричина \`\`\`${action.reason}\`\`\``;
 
 	// Отправление сообщения участнику
-	if (punishment.memberDescription) {
-		await member
+	if (sendMember) {
+		await user
 			.send({
 				embeds: [
 					new Embed()
-						.setAuthor({
-							name: interaction.user.tag,
-							iconURL: interaction.user.displayAvatarURL(),
-						})
-						.setDescription(punishment.memberDescription)
-						.setFooter({ text: String(punishment.caseId) })
-						.setColor(punishment.color),
+						.setAuthor({ name: moderator.username, iconURL: moderator.displayAvatarURL() })
+						.setTitle(action.name)
+						.setDescription(action.toMember)
+						.setFooter({ text: `${action.id}` })
+						.setColor(action.color),
 				],
 			})
 			.catch(_.noop);
 	}
 
+	// Выдаем наказание
 	switch (type) {
-		case 0:
-			member.timeout(duration, reason);
-			break;
-		case 1:
-			interaction.guild.bans.create(member, {
-				reason: `${interaction.user.tag} — ${reason || "Причина не указана"}`,
-				deleteMessageSeconds: deleteDays * 24 * 60 * 60,
-			});
+		case "mute":
+			await member.timeout(action.duration, action.logReason).catch(_.noop);
 
-			if (duration) {
-				bot.functions.setTimeout(() => {
-					serverLog("punishments", {
-						embeds: [
-							new Embed()
-								.setAuthor({
-									name: interaction.user.tag,
-									iconURL: interaction.user.displayAvatarURL(),
-								})
-								.setTitle("Авто-разбан")
-								.setDescription(
-									`**Участник**: ${member} (${escapeMarkdown(member.user?.tag || member.tag)} \`${member.id}\`)`,
-								)
-								.setFooter({ text: String(punishment.caseId) })
-								.setColor(Colors.Green),
-						],
+			if (action.duration && action.duration < bot.config.BotUpdateCooldown) {
+				setTimeout(async () => {
+					await punish("auto_unmute", moderator, member, {
+						duration,
+						reason: `Окончание мута — ${action.reason}`,
+						sendMember: false,
+						createCase: false,
+						extra: { caseId: action.id, caseDate: action.date },
 					});
-
-					interaction.guild.bans.remove(member.id, "Авто-разбан");
-				}, duration);
+				}, action.duration);
 			}
 			break;
-		case 2:
-			member.kick(reason, `${interaction.user.tag} — ${reason || "Причина не указана"}`);
+		case "warn":
+			await member.timeout(15_000, action.logReason).catch(_.noop);
 			break;
-		case 3:
-			member.timeout(1000 * 60, `Предупреждение от ${interaction.user.tag} — ${reason || "Причина не указана"}`);
+		case "ban":
+			await guild.bans.create(action.userId, {
+				reason: action.logReason,
+				deleteMessageSeconds: extra.deleteDays * 24 * 60 * 60,
+			});
+
+			if (action.duration && action.duration < bot.config.BotUpdateCooldown) {
+				setTimeout(async () => {
+					await punish("auto_unban", moderator, user, {
+						duration,
+						reason: `Окончание бана — ${action.reason}`,
+						sendMember: false,
+						createCase: false,
+						extra: { caseId: action.id, caseDate: action.date },
+					});
+				}, action.duration);
+			}
 			break;
-		case 4:
-			member.timeout(null, `${interaction.user.tag} — ${reason || "Причина не указана"}`);
+		case "kick":
+			await guild.members.kick(action.userId, action.logReason).catch(_.noop);
+			break;
+		case "unmute":
+		case "auto_unmute":
+			await member?.timeout(null, action.logReason).catch(_.noop);
+
+			if (extra.caseId) await bot.database.cases.update({ where: { id: extra.caseId }, data: { ended: true } });
+			break;
+		case "unban":
+		case "auto_unban":
+			await guild.bans.remove(action.userId, action.logReason).catch(_.noop);
+
+			if (extra.caseId) await bot.database.cases.update({ where: { id: extra.caseId }, data: { ended: true } });
 			break;
 
 		default:
 			break;
 	}
 
-	// Ответ на команду
-	await interaction.editReply({
-		embeds: [
-			new Embed()
-				.setAuthor({
-					name: interaction.user.tag,
-					iconURL: interaction.user.displayAvatarURL(),
-				})
-				.setTitle(punishment.type)
-				.setDescription(punishment.description)
-				.setFooter({ text: String(punishment.caseId) })
-				.setColor(punishment.color),
-		],
-	});
 	// Лог
-	serverLog("punishments", {
-		embeds: [
-			new Embed()
-				.setAuthor({
-					name: interaction.user.tag,
-					iconURL: interaction.user.displayAvatarURL(),
-				})
-				.setTitle(punishment.type)
-				.setDescription(
-					`**Участник**: ${member} (${escapeMarkdown(member.user?.tag ?? member.tag)} \`${member.id}\`)${
-						duration ? `\n**Длительность**: ${time(duration)} / <t:${parseInt((Date.now() + duration) / 1000)}:R>` : ""
-					}${reason ? `\n**Причина**: \`\`\` ${reason} \`\`\`` : ""}`,
-				)
-				.setFooter({ text: String(punishment.caseId) })
-				.setColor(punishment.color),
-		],
-	});
+	if (sendLog) {
+		const embed = new Embed()
+			.setAuthor({ name: moderator.username, iconURL: moderator.displayAvatarURL() })
+			.setTitle(action.name)
+			.setDescription(
+				`**Нарушитель**: ${user} / ${escapeMarkdown(user.username)} / \`${user.id}\`
+**Модератор**: ${moderator} / ${escapeMarkdown(moderator.username)} / \`${moderator.id}\``,
+			)
+			.setFooter({ text: `${action.id}` })
+			.setColor(action.color);
 
-	await bot.database.punishment.create({
-		data: {
-			caseId: punishment.caseId,
-			type,
-			reason,
-			duration,
-			moderatorId: interaction.user.id,
-			userId: member.id,
-			date: Date.now(),
-		},
-	});
-};
+		if (action.duration) embed.data.description += `\n> **Длительность**: ${time(action.duration)}`;
+		if (extra.caseDate) {
+			embed.data.description += `\n> **Дата**: <t:${parseInt(extra.caseDate.getTime() / 1_000)}:d> <t:${parseInt(
+				extra.caseDate.getTime() / 1_000,
+			)}:T>`;
+		}
+		embed.data.description += `\n\`\`\`${action.reason}\`\`\``;
+
+		serverLog("cases", { embeds: [embed] });
+	}
+
+	// Создание действия в базе
+	if (createCase) {
+		await bot.database.cases.create({
+			data: {
+				id: action.id,
+				type,
+				reason,
+				duration: action.duration,
+				moderatorId: moderator.id,
+				userId: action.userId,
+				date: action.date,
+				ended: action.duration ? false : undefined,
+			},
+		});
+	}
+
+	return action;
+}
+
+module.exports = punish;

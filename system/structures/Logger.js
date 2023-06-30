@@ -20,6 +20,10 @@ class Logger {
 	warning(category, ...message) {
 		console.log(`[${this.color([33, 39])(category)}]`, ...message);
 	}
+
+	devLog(category, ...message) {
+		if (bot.config.DevLogs) console.log(`[${this.color([35, 39])(category)}]`, ...message);
+	}
 }
 
 module.exports = new Logger();

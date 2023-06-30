@@ -6,10 +6,7 @@ module.exports.run = async (interaction) => {
 	const query = interaction.options.getString("запрос");
 
 	if (!interaction.member.voice.channel) {
-		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", { command: this });
 	}
 	if (
 		interaction.guild.members.me.voice.channel &&
@@ -20,7 +17,6 @@ module.exports.run = async (interaction) => {
 			`Я нахожусь в другом голосовом канале! Зайдите в <#${interaction.guild.members.me.voice.channelId}>!`,
 			{
 				command: this,
-				messageOptions: { ephemeral: true },
 			},
 		);
 	}
@@ -31,7 +27,6 @@ module.exports.run = async (interaction) => {
 	) {
 		return bot.functions.error(interaction, `Я не могу зайти в канал <#${interaction.member.voice.channelId}>!`, {
 			command: this,
-			messageOptions: { ephemeral: true },
 		});
 	}
 
@@ -40,8 +35,6 @@ module.exports.run = async (interaction) => {
 		voiceChannel: interaction.member.voice.channel.id,
 		textChannel: interaction.channel.id,
 	});
-
-	player.connect();
 
 	const search = await bot.player.search(query, interaction.user);
 	if (search.loadType === "NO_MATCHES") {
@@ -71,6 +64,7 @@ module.exports.run = async (interaction) => {
 	}
 
 	if (!player.playing && !player.paused && (!player.queue.size || player.queue.totalSize === search.tracks.length)) {
+		player.connect();
 		return player.play();
 	}
 };

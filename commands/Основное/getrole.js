@@ -9,15 +9,15 @@ const Embed = require("../../system/structures/Embed");
 const aresRoles = require("../../data/aresRoles");
 
 module.exports.run = async (interaction) => {
-	const cache = await bot.database.member.findFirst({ where: { memberId: interaction.member.id } });
+	const cache = bot.cache.users.get(interaction.user.id);
+	if (cache) {
+		const { name } = await bot.functions.updateRole(interaction.member, cache.aresNickname);
 
-	if (cache?.memberId) {
 		return bot.functions.error(
 			interaction,
-			"Вы уже имеете роль донатера! Пожалуйста, обратитесь к администрации, если это не так.",
+			`Обновил вашу роль на **${name}**! Пожалуйста, обратитесь к администрации, если вы думаете, что она не соответствует привилегии на сервере.`,
 			{
 				command: this,
-				messageOptions: { ephemeral: true },
 			},
 		);
 	}
@@ -29,13 +29,11 @@ module.exports.run = async (interaction) => {
 	if (!nickname) {
 		return bot.functions.error(interaction, "Вы используете недопустимый ник! Используйте **только** латинские символы!", {
 			command: this,
-			messageOptions: { ephemeral: true },
 		});
 	}
 	if (!screenshot.height || !screenshot.width) {
 		return bot.functions.error(interaction, "Вы указали не **скриншот**, или такой формат картинки не поддерживается!", {
 			command: this,
-			messageOptions: { ephemeral: true },
 		});
 	}
 

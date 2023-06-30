@@ -271,6 +271,7 @@ class Node {
 	static _manager;
 	reconnectTimeout;
 	reconnectAttempts = 1;
+
 	/** Returns if connected to the Node. */
 	get connected() {
 		if (!this.socket) {
@@ -278,14 +279,17 @@ class Node {
 		}
 		return this.socket.readyState === ws.OPEN;
 	}
+
 	/** Returns the address for this node. */
 	get address() {
 		return `${this.options.host}:${this.options.port}`;
 	}
+
 	/** @hidden */
 	static init(manager) {
 		this._manager = manager;
 	}
+
 	/**
 	 * Creates an instance of Node.
 	 * @param options
@@ -335,6 +339,7 @@ class Node {
 		this.manager.nodes.set(this.options.identifier, this);
 		this.manager.emit("nodeCreate", this);
 	}
+
 	/** Connects to the Node. */
 	connect() {
 		if (this.connected) {
@@ -352,6 +357,7 @@ class Node {
 		this.socket.on("message", this.message.bind(this));
 		this.socket.on("error", this.error.bind(this));
 	}
+
 	/** Destroys the Node and all players connected with it. */
 	destroy() {
 		if (!this.connected) {
@@ -367,6 +373,7 @@ class Node {
 		this.manager.emit("nodeDestroy", this);
 		this.manager.destroyNode(this.options.identifier);
 	}
+
 	/**
 	 * Makes an API call to the Node
 	 * @param endpoint The endpoint that we will make the call to
@@ -387,6 +394,7 @@ class Node {
 		this.calls++;
 		return request.body.json();
 	}
+
 	/**
 	 * Sends data to the Node.
 	 * @param data
@@ -402,6 +410,7 @@ class Node {
 			if (error) throw error;
 		});
 	}
+
 	reconnect() {
 		this.reconnectTimeout = setTimeout(() => {
 			if (this.reconnectAttempts >= this.options.retryAmount) {
@@ -416,23 +425,27 @@ class Node {
 			this.reconnectAttempts++;
 		}, this.options.retryDelay);
 	}
+
 	open() {
 		if (this.reconnectTimeout) clearTimeout(this.reconnectTimeout);
 
 		this.manager.emit("nodeConnect", this);
 	}
+
 	close(code, reason) {
 		this.manager.emit("nodeDisconnect", this, { code, reason });
 		if (code !== 1000 || reason !== "destroy") {
 			this.reconnect();
 		}
 	}
+
 	error(error) {
 		if (!error) {
 			return;
 		}
 		this.manager.emit("nodeError", this, error);
 	}
+
 	message(d) {
 		if (Array.isArray(d)) {
 			d = Buffer.concat(d);
@@ -464,6 +477,7 @@ class Node {
 				this.manager.emit("nodeError", this, new Error(`Unexpected op "${payload.op}" with data:`, payload));
 		}
 	}
+
 	handleEvent(payload) {
 		if (!payload.guildId) {
 			return;
@@ -489,11 +503,13 @@ class Node {
 			this.manager.emit("nodeError", this, error);
 		}
 	}
+
 	trackStart(player, track, payload) {
 		player.playing = true;
 		player.paused = false;
 		this.manager.emit("trackStart", player, track, payload);
 	}
+
 	trackEnd(player, track, payload) {
 		// If a track had an error while starting
 		if (["LOAD_FAILED", "CLEAN_UP"].includes(payload.reason)) {
@@ -561,19 +577,23 @@ class Node {
 			return this.queueEnd(player, track, payload);
 		}
 	}
+
 	queueEnd(player, track, payload) {
 		player.queue.current = null;
 		player.playing = false;
 		this.manager.emit("queueEnd", player, track, payload);
 	}
+
 	trackStuck(player, track, payload) {
 		player.stop();
 		this.manager.emit("trackStuck", player, track, payload);
 	}
+
 	trackError(player, track, payload) {
 		player.stop();
 		this.manager.emit("trackError", player, track, payload);
 	}
+
 	socketClosed(player, payload) {
 		this.manager.emit("socketClosed", player, payload);
 	}
@@ -613,6 +633,7 @@ class Player {
 	manager;
 	static _manager;
 	data = {};
+
 	/**
 	 * Set custom data.
 	 * @param key
@@ -621,6 +642,7 @@ class Player {
 	set(key, value) {
 		this.data[key] = value;
 	}
+
 	/**
 	 * Get custom data.
 	 * @param key
@@ -628,10 +650,12 @@ class Player {
 	get(key) {
 		return this.data[key];
 	}
+
 	/** @hidden */
 	static init(manager) {
 		this._manager = manager;
 	}
+
 	/**
 	 * Creates a new player, returns one if it already exists.
 	 * @param options
@@ -658,6 +682,7 @@ class Player {
 		this.manager.emit("playerCreate", this);
 		this.setVolume(options.volume ?? 100);
 	}
+
 	/**
 	 * Same as Manager#search() but a shortcut on the player itself.
 	 * @param query
@@ -743,6 +768,7 @@ class Player {
 		this.textChannel = channel;
 		return this;
 	}
+
 	async play(optionsOrTrack, playOptions) {
 		if (typeof optionsOrTrack !== "undefined" && TrackUtils.validate(optionsOrTrack)) {
 			if (this.queue.current) {
@@ -780,6 +806,7 @@ class Player {
 		}
 		await this.node.send(options);
 	}
+
 	/**
 	 * Sets the player volume.
 	 * @param volume
@@ -796,6 +823,7 @@ class Player {
 
 		return this;
 	}
+
 	/**
 	 * Sets the track repeat.
 	 * @param repeat
@@ -806,6 +834,7 @@ class Player {
 
 		return this;
 	}
+
 	/**
 	 * Sets the queue repeat.
 	 * @param repeat
@@ -816,6 +845,7 @@ class Player {
 
 		return this;
 	}
+
 	/** Stops the current track, optionally give an amount to skip to, e.g 5 would play the 5th song. */
 	stop(amount) {
 		if (typeof amount === "number" && amount > 1) {
@@ -830,6 +860,7 @@ class Player {
 		});
 		return this;
 	}
+
 	/**
 	 * Pauses the current track.
 	 * @param pause
@@ -849,6 +880,7 @@ class Player {
 		});
 		return this;
 	}
+
 	/**
 	 * Seeks to the position in the current track.
 	 * @param position
@@ -896,6 +928,7 @@ class Queue extends Array {
 	current = null;
 	/** The previous track */
 	previous = null;
+
 	/**
 	 * Adds a track to the queue.
 	 * @param track
@@ -935,6 +968,7 @@ class Queue extends Array {
 			}
 		}
 	}
+
 	remove(startOrPosition = 0, end) {
 		if (typeof end !== "undefined") {
 			if (isNaN(Number(startOrPosition))) {
@@ -950,10 +984,12 @@ class Queue extends Array {
 		}
 		return this.splice(startOrPosition, 1);
 	}
+
 	/** Clears the queue. */
 	clear() {
 		this.splice(0);
 	}
+
 	/** Shuffles the queue. */
 	shuffle() {
 		for (let i = this.length - 1; i > 0; i--) {
@@ -979,6 +1015,7 @@ class TrackUtils {
 		}
 		this.trackPartial = partial;
 	}
+
 	/**
 	 * Checks if the provided argument is a valid Track or UnresolvedTrack, if provided an array then every element will be checked.
 	 * @param trackOrTracks
@@ -997,6 +1034,7 @@ class TrackUtils {
 		}
 		return (trackOrTracks[TRACK_SYMBOL] || trackOrTracks[UNRESOLVED_TRACK_SYMBOL]) === true;
 	}
+
 	/**
 	 * Checks if the provided argument is a valid UnresolvedTrack.
 	 * @param track
@@ -1007,6 +1045,7 @@ class TrackUtils {
 		}
 		return track[UNRESOLVED_TRACK_SYMBOL] === true;
 	}
+
 	/**
 	 * Checks if the provided argument is a valid Track.
 	 * @param track
@@ -1017,6 +1056,7 @@ class TrackUtils {
 		}
 		return track[TRACK_SYMBOL] === true;
 	}
+
 	/**
 	 * Builds a Track from the raw data from Lavalink and a optional requester.
 	 * @param data
@@ -1062,6 +1102,7 @@ class TrackUtils {
 			throw new RangeError(`Argument "data" is not a valid track: ${error.message}`);
 		}
 	}
+
 	/**
 	 * Builds a UnresolvedTrack to be resolved before being played  .
 	 * @param query
@@ -1087,6 +1128,7 @@ class TrackUtils {
 		});
 		return unresolvedTrack;
 	}
+
 	static async getClosestTrack(unresolvedTrack) {
 		if (!TrackUtils.manager) {
 			throw new RangeError("Manager has not been initiated.");

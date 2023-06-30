@@ -20,10 +20,7 @@ module.exports.run = async (interaction) => {
 		return interaction.reply({ embeds: [embed] });
 	}
 
-	return bot.functions.error(interaction, "Эмодзи не найден!", {
-		command: this,
-		messageOptions: { ephemeral: true },
-	});
+	return bot.functions.error(interaction, "Эмодзи не найден!", { command: this });
 };
 
 module.exports.command = new SlashCommandBuilder()

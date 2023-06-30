@@ -28,9 +28,7 @@ module.exports = (
 
 			collector.on("collect", (interaction) => {
 				if (restrictToId && restrictToId !== interaction.user.id) {
-					return error(interaction, "Вы должны самостоятельно запустить эту команду, чтобы взаимодействовать с ней!", {
-						messageOptions: { ephemeral: true },
-					});
+					return error(interaction, "Вы должны самостоятельно запустить эту команду, чтобы взаимодействовать с ней!", {});
 				}
 
 				if (interaction.customId === `confirm:${now}`) {

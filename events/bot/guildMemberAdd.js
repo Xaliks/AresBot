@@ -1,33 +1,37 @@
-const { Colors, escapeMarkdown } = require("discord.js");
+const { time, Colors } = require("discord.js");
 const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
 module.exports = async (member) => {
-	bot.functions.serverLog("member", {
+	if (!member.id || member.guild.id !== bot.config.GuildId) return;
+
+	bot.functions.serverLog("users", {
+		content: `${time(Math.round(member.joinedTimestamp / 1_000), "d")} ${time(
+			Math.round(member.joinedTimestamp / 1_000),
+			"T",
+		)} ${member}`,
 		embeds: [
 			new Embed()
-				.setTitle("Участник присоединился")
-				.setThumbnail(member.user.displayAvatarURL({ size: 4096 }))
 				.setColor(Colors.Green)
-				.setFooter({ text: `Участников на сервере: ${member.guild.memberCount}` })
-				.setDescription(`Аккаунт создан: **<t:${parseInt(member.user.createdTimestamp / 1000)}:R>**`)
-				.addFields([
-					{
-						name: "Участник",
-						value: `${member} (**${escapeMarkdown(member.user.tag)}** - \`${member.id}\`)`,
-						inline: false,
-					},
-				]),
+				.setAuthor({ name: `${member.user.username} / ${member.id}`, iconURL: member.user.displayAvatarURL() })
+				.setURL("https://discord.gg/wXKHjXp")
+				.setTitle("Вход на сервер")
+				.setDescription(
+					`Аккаунт создан: ${time(member.user.createdAt, "f")} ${time(member.user.createdAt, "R")}
+${member.joinedTimestamp - member.user.createdTimestamp < 12 * 60 * 60_000 ? "> :warning: __**Возможен твинк**__" : ""}`,
+				)
+				.setFooter({ text: `Участников на сервере: ${member.guild.memberCount.toLocaleString()}` })
+				.setTimestamp(null),
 		],
 	});
 
-	const msg = await member.guild.channels.cache.get("690122364834545666").send({
-		content: `Добро пожаловать, ${member}! 
-
-<:aresPoint:1022954085168713808>Ознакомьтесь с основной информацией о сервере в <#1023142884570038292>.
-<:aresPoint:1022954085168713808>Прочитайте правила, которые нужно соблюдать, в <#1022953408296132718>.
-<:aresPoint:1022954085168713808>Возьмите роли привилегий и оповещений в <#1023142950059921428>.`,
-	});
-
-	_.delay(() => msg.delete().catch(_.noop), 45000);
+	// Фикс прав приватки после перезахода
+	const channels = [...bot.cache.voiceChannels.values()].filter((channel) =>
+		channel.perms.some((permission) => permission.id === member.id),
+	);
+	for (const channel of channels) {
+		await member.guild.channels
+			.edit(channel.id, { permissionOverwrites: channel.perms }, "Перезаход участника")
+			.catch(_.noop);
+	}
 };

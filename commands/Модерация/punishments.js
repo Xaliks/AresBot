@@ -1,38 +1,42 @@
-const { SlashCommandBuilder, SlashCommandUserOption } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandUserOption, escapeMarkdown } = require("discord.js");
 const _ = require("lodash");
 const Paginator = require("../../system/structures/Paginator");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
 	const user = interaction.options.getUser("пользователь") || interaction.user;
-	const Punishments = await bot.database.punishment.findMany({ where: { userId: user.id } });
-	const pages = _.chunk(Punishments, 4);
+	const cases = [...bot.cache.cases.values()].filter((punishment) => punishment.userId === user.id);
+	const pages = _.chunk(cases, 5);
 
-	if (!Punishments.length) {
+	if (!cases.length) {
 		return bot.functions.error(
 			interaction,
 			`У ${user.userId === interaction.user.id ? "вас" : "данного участника"} отсутствуют нарушения!`,
 			{
 				command: this,
-				messageOptions: { ephemeral: true },
 			},
 		);
 	}
 
-	const embed = new Embed().setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() });
+	const embed = new Embed()
+		.setAuthor({ name: user.username, iconURL: user.displayAvatarURL() })
+		.setFooter({
+			text: `Нарушений: ${cases.length}
+Мутов: ${cases.filter((punishment) => punishment.type === "mute").length} • Предупреждений: ${
+				cases.filter((punishment) => punishment.type === "warn").length
+			} • Банов: ${cases.filter((punishment) => punishment.type === "ban").length}`,
+		})
+		.setTimestamp(null);
 
 	await updateEmbed(pages[0], embed);
 
 	const paginator = new Paginator({
-		sendOptions: {
-			content: `Страница: \`1 / ${pages.length}\``,
-			embeds: [embed],
-		},
+		sendOptions: { embeds: [embed] },
 
 		pageSwitchFunction: async (page) => {
 			await updateEmbed(pages.at(page - 1), embed);
 
-			return { content: `Страница: \`${page} / ${pages.length}\``, embeds: [embed] };
+			return { embeds: [embed] };
 		},
 		messageSendFunction: (sendOptions) => interaction.reply(sendOptions),
 		messageEditFunction: (editOptions) => interaction.editReply(editOptions),
@@ -45,25 +49,16 @@ module.exports.run = async (interaction) => {
 };
 
 async function updateEmbed(page, embed) {
-	embed.data.fields = [];
+	embed.setFields();
 
 	for (let i = 0; i < page.length; ++i) {
-		const punish = page[i];
-		const moderator = await bot.users.fetch(punish.moderatorId).catch(_.noop);
+		const punishment = page[i];
 
-		const field = {
-			name: `${punish.id} - ${["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punish.type]}`,
-			value: `Время: <t:${parseInt((punish.date - punish.duration) / 1000)}:R> ${
-				punish.duration ? ` /  **\`${bot.functions.time(punish.duration)}\`**` : ""
-			}
-Модератор: **\`${moderator?.tag || "НЕИЗВЕСТНО"}\`**`,
-		};
-
-		if (punish.reason) {
-			field.value += `\nНарушение: \`\`\` ${punish.reason} \`\`\``;
-		}
-
-		embed.data.fields.push(field);
+		embed.addFields({
+			name: `${punishment.id} • <t:${parseInt(punishment.date / 1_000)}:f> • ${bot.config.caseTypes[punishment.type]}`,
+			value: `\`\`\`${escapeMarkdown(punishment.reason || "Причина не указана")}\`\`\``,
+			inline: false,
+		});
 	}
 }
 

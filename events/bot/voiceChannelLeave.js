@@ -1,36 +1,38 @@
-const { Colors, escapeMarkdown } = require("discord.js");
+const { Colors, escapeMarkdown, time } = require("discord.js");
+const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
-module.exports = async (member, channel) => {
-	bot.functions.serverLog("voiceState", {
-		embeds: [
-			new Embed()
-				.setTitle("Участник покинул голосовой канал")
-				.setThumbnail(member.user.displayAvatarURL({ size: 4096 }))
-				.setColor(Colors.Red)
-				.addFields([
-					{
-						name: "Участник",
-						value: `${member} (**${escapeMarkdown(member.user.tag)}** - \`${member.id}\`)`,
-						inline: false,
-					},
-					{
-						name: "Канал",
-						value: `${channel} (**${escapeMarkdown(channel.name)}** - \`${channel.id}\`)`,
-						inline: false,
-					},
-				]),
-		],
-	});
+module.exports = async (voiceState, switched = false) => {
+	// т.к. member и channel это геттеры, то получаю их самостоятельно
+	// участник может выйти, а канал удалиться
+	const member = await voiceState.guild.members.fetch(voiceState.id).catch(_.noop);
+	const channel = voiceState.guild.channels.cache.get(voiceState.channelId);
 
-	if (
-		channel.parentId === process.env.BOT_GUILD_VOICEROOM_CATEGORY ||
-		channel.id !== process.env.BOT_GUILD_VOICEROOM_CHANNEL
-	) {
-		if (channel.members.size === 0) {
-			const deleted = await bot.database.voiceChannel.deleteMany({ where: { id: channel.id } });
+	if (!member) return;
 
-			if (deleted?.count) await channel.delete();
-		}
+	if (!switched) {
+		bot.functions.serverLog("voice", {
+			content: `${time(Math.round(Date.now() / 1_000), "d")} ${time(Math.round(Date.now() / 1_000), "T")} <@${
+				voiceState.id
+			}>`,
+			embeds: [
+				new Embed()
+					.setColor(Colors.Red)
+					.setAuthor({
+						name: `${member.user.username} / ${voiceState.id}`,
+						iconURL: member.user.displayAvatarURL(),
+					})
+					.setURL(channel.url)
+					.setTitle("Выход из канала")
+					.setDescription(`Канал ${channel} / **${escapeMarkdown(channel.name)}** / \`${channel.id}\``)
+					.setTimestamp(null),
+			],
+		});
+	}
+
+	// Приватки
+	if (channel.members.size === 0 && bot.cache.voiceChannels.has(channel.id)) {
+		await bot.database.voiceChannels.delete({ where: { id: channel.id } }).catch(_.noop);
+		await channel.delete().catch(_.noop);
 	}
 };

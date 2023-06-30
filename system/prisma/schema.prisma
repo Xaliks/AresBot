@@ -1,39 +1,50 @@
 datasource db {
   provider = "mongodb"
-  url      = env("DATABASE_URL")
+  url      = env("MongoDB")
 }
 
 generator client {
   provider = "prisma-client-js"
 }
 
-model Member {
-  id           String  @id @default(auto()) @map("_id") @db.ObjectId
-  memberId     String  @unique @map("member_id")
-  aresNickname String? @unique @map("ares_nickname")
-  aresRole     String? @map("ares_role")
-}
-
-model Punishment {
-  id          String  @id @default(auto()) @map("_id") @db.ObjectId
-  caseId      Int     @unique @map("case_id")
-  moderatorId String  @map("moderator_id")
-  userId      String  @map("user_id")
-  date        Int     @unique
-  type        Int // 0 - Мут; 1 - Бан; 2 - Кик; 3 - Варн; 4 - Размут; 5 - Разбан
-  reason      String?
-  duration    Int?
-}
-
-model VoiceChannel {
+model Users {
   MongoId String @id @default(auto()) @map("_id") @db.ObjectId
 
-  id      String              @unique
-  ownerId String
-  perms   VoiceChannelPerms[]
+  id           String  @unique
+  aresNickname String? @unique
+  aresRole     String?
 }
 
-type VoiceChannelPerms {
+model Cases {
+  MongoId String @id @default(auto()) @map("_id") @db.ObjectId
+
+  id          Int       @unique
+  userId      String
+  moderatorId String
+  date        DateTime  @unique
+  type        CaseTypes
+  reason      String?
+  duration    Int?
+  ended       Boolean?
+}
+
+enum CaseTypes {
+  warn
+  mute
+  ban
+  unmute
+  unban
+}
+
+model VoiceChannels {
+  MongoId String @id @default(auto()) @map("_id") @db.ObjectId
+
+  id      String                   @unique
+  ownerId String
+  perms   VoiceChannelPermission[]
+}
+
+type VoiceChannelPermission {
   id    String
   type  Int
   allow BigInt

@@ -2,8 +2,8 @@ module.exports = async (interaction) => {
 	const [, type] = interaction.customId.split(":");
 
 	if (type === "discordYoutube") {
-		if (interaction.member._roles.includes(process.env.BOT_GUILD_ROLE_YOUTUBE)) {
-			await interaction.member.roles.remove(process.env.BOT_GUILD_ROLE_YOUTUBE);
+		if (interaction.member._roles.includes(bot.config.RoleYoutube)) {
+			await interaction.member.roles.remove(bot.config.RoleYoutube);
 
 			return interaction.reply({
 				content: "Вы больше не получите оповещения о новых видео!",
@@ -11,7 +11,7 @@ module.exports = async (interaction) => {
 			});
 		}
 
-		await interaction.member.roles.add(process.env.BOT_GUILD_ROLE_YOUTUBE);
+		await interaction.member.roles.add(bot.config.RoleYoutube);
 		return interaction.reply({
 			content: "Теперь вам будут приходить оповещения о новых видео!",
 			ephemeral: true,
@@ -19,8 +19,8 @@ module.exports = async (interaction) => {
 	}
 
 	if (type === "discordNews") {
-		if (interaction.member._roles.includes(process.env.BOT_GUILD_ROLE_NEWS)) {
-			await interaction.member.roles.remove(process.env.BOT_GUILD_ROLE_NEWS);
+		if (interaction.member._roles.includes(bot.config.RoleNews)) {
+			await interaction.member.roles.remove(bot.config.RoleNews);
 
 			return interaction.reply({
 				content: "Вы больше не получите оповещения об обновлениях!",
@@ -28,7 +28,7 @@ module.exports = async (interaction) => {
 			});
 		}
 
-		await interaction.member.roles.add(process.env.BOT_GUILD_ROLE_NEWS);
+		await interaction.member.roles.add(bot.config.RoleNews);
 		return interaction.reply({
 			content: "Теперь вам будут приходить оповещения об обновлениях!",
 			ephemeral: true,

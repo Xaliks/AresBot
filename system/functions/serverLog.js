@@ -10,3 +10,15 @@ module.exports = (type, sendOptions) => {
 
 	return bot.channels.fetch(channelId).then((channel) => channel.send(sendOptions));
 };
+
+const { WebhookClient } = require("discord.js");
+const guildWebhook = new WebhookClient({ url: process.env.GuildLogWebhook });
+const serverWebhook = new WebhookClient({ url: process.env.ServerLogWebhook });
+
+module.exports = (type, sendOptions) => {
+	if (["orders"].includes(type)) {
+		return serverWebhook.send({ threadId: bot.config.logThreads[type], allowedMentions: { parse: [] }, ...sendOptions });
+	}
+
+	return guildWebhook.send({ threadId: bot.config.logThreads[type], allowedMentions: { parse: [] }, ...sendOptions });
+};

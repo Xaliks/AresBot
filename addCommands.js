@@ -5,8 +5,9 @@ require("node:fs").readFileSync("./.env").toString().split("\n").map(str => str.
 const { REST, Routes, SlashCommandBuilder, SlashCommandSubcommandBuilder } = require("discord.js");
 const { readdirSync } = require("node:fs");
 const Logger = require("./system/structures/Logger");
+const { BotId } = require("./config");
 
-const rest = new REST({ version: "10" }).setToken(process.env.BOT_TOKEN);
+const rest = new REST({ version: "10" }).setToken(process.env.BotToken);
 
 const commands = [];
 const subCommands = {};
@@ -19,7 +20,10 @@ for (const category of readdirSync("./commands")) {
 		// Тогда добавляем ее во временный список с подкомандами
 		if (command.command instanceof SlashCommandSubcommandBuilder) {
 			const topCommand =
-				subCommands[command.help.topCommandName] || new SlashCommandBuilder().setName(command.help.topCommandName);
+				subCommands[command.help.topCommandName] ||
+				new SlashCommandBuilder()
+					.setName(command.help.topCommandName)
+					.setDefaultMemberPermissions(command.help.topCommandPermissions?.bitfield || null);
 
 			Logger.log(
 				`SLASH_COMMANDS / ${category} / ${topCommand.name}`,
@@ -46,9 +50,9 @@ for (const subCommandName in subCommands) {
 }
 
 rest
-	.put(Routes.applicationCommands(process.env.BOT_ID), { body: commands })
-	.then((data) => {
-		Logger.log("SLASH_COMMANDS", `Успешно загружено ${Logger.color([36, 39])(data.length)} слэш команд!`);
+	.put(Routes.applicationCommands(BotId), { body: commands })
+	.then(async (data) => {
+		Logger.log("SLASH_COMMANDS", `Успешно загружено ${Logger.color([36, 39])(data.length)} команд!`);
 	})
 	.catch((error) => {
 		Logger.error("SLASH_COMMANDS", error);

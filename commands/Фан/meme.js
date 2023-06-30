@@ -6,7 +6,7 @@ const Embed = require("../../system/structures/Embed");
 module.exports.run = async (interaction) => {
 	const { result } = await fetch(`https://api.dtf.ru/v1.9/user/64966/entries?offset=${_.random(500)}`, {
 		headers: {
-			"X-Device-Token": process.env.DTF_API_KEY,
+			"X-Device-Token": process.env.DTFApiKey,
 		},
 	}).then((data) => data.json());
 

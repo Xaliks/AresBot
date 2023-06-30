@@ -1,37 +1,24 @@
-const { Colors, escapeMarkdown } = require("discord.js");
+const { Colors, time } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
-const time = require("../../system/functions/time");
 
 module.exports = (member) => {
-	bot.functions.serverLog("member", {
+	if (member.guild.id !== bot.config.GuildId) return;
+
+	bot.functions.serverLog("users", {
+		content: `${time(Math.round(Date.now() / 1_000), "d")} ${time(Math.round(Date.now() / 1_000), "T")}`,
 		embeds: [
 			new Embed()
-				.setTitle("Участник вышел")
-				.setThumbnail(member.user.displayAvatarURL({ size: 4096 }))
 				.setColor(Colors.Red)
-				.setFooter({ text: `Участников на сервере: ${member.guild.memberCount}` })
+				.setAuthor({ name: `${member.user.username} / ${member.id}`, iconURL: member.user.displayAvatarURL() })
+				.setURL("https://discord.gg/wXKHjXp")
+				.setTitle("Выход с сервера")
 				.setDescription(
-					`Аккаунт создан: **<t:${parseInt(member.user.createdTimestamp / 1000)}:R>**
-Пробыл на сервере: **${time(Date.now() - member.joinedTimestamp)}**
-Роли: ${member.roles.cache
-						.sort((a, b) => b.rawPosition - a.rawPosition)
-						.map((role) => `<@&${role.id}>`)
-						.join(" | ")}`,
+					`Пробыл на сервере: **${bot.functions.time(Date.now() - member.joinedTimestamp)}**
+Аккаунт создан: ${time(member.user.createdAt, "f")} ${time(member.user.createdAt, "R")}
+Роли: ${member.roles.cache.toJSON().sort((a, b) => b.rawPosition - a.rawPosition)}`,
 				)
-				.addFields([
-					{
-						name: "Участник",
-						value: `${member} (**${escapeMarkdown(member.user.tag)}** - \`${member.id}\`)`,
-						inline: false,
-					},
-				]),
+				.setFooter({ text: `Участников на сервере: ${member.guild.memberCount.toLocaleString()}` })
+				.setTimestamp(null),
 		],
-	});
-
-	// Удаляем чела из базы
-	return bot.database.member.deleteMany({
-		where: {
-			memberId: member.id,
-		},
 	});
 };

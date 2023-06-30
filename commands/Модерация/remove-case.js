@@ -1,58 +1,60 @@
-const {
-	SlashCommandBuilder,
-	SlashCommandIntegerOption,
-	PermissionFlagsBits,
-	escapeMarkdown,
-	escapeCodeBlock,
-	Colors,
-} = require("discord.js");
+const { SlashCommandBuilder, SlashCommandIntegerOption, PermissionFlagsBits, escapeMarkdown } = require("discord.js");
 const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
 
 module.exports.run = async (interaction) => {
-	const caseId = interaction.options.getInteger("номер");
-	const punishment = await bot.database.punishment.findFirst({ where: { caseId } });
+	const caseNumber = interaction.options.getInteger("номер");
+	const punishment = bot.cache.cases.get(caseNumber);
 
 	if (!punishment) {
-		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseId}\`!`, {
-			command: this,
-			messageOptions: { ephemeral: true },
-		});
+		return bot.functions.error(interaction, `Не найдено нарушение с номером \`${caseNumber}\`!`, { command: this });
 	}
 
-	const user = await bot.users.fetch(punishment.userId);
-	const moderator = await bot.users.fetch(punishment.moderatorId);
+	const { discordUser: user } = await bot.functions.makeCache("users", punishment.userId);
+	const { discordUser: moderator } = await bot.functions.makeCache("users", punishment.moderatorId);
+
+	const embed = new Embed()
+		.setColor(bot.config.caseColors[punishment.type])
+		.setTitle(bot.config.caseTypes[punishment.type])
+		.setDescription(
+			`**Нарушитель**: ${user} / ${escapeMarkdown(user.username)} / \`${user.id}\`
+**Модератор**: ${moderator} / ${escapeMarkdown(moderator.username)} / \`${moderator.id}\`
+
+**Дата**: <t:${parseInt(punishment.date.getTime() / 1_000)}:d> <t:${parseInt(punishment.date.getTime() / 1_000)}:T>`,
+		)
+		.setFooter({ text: `#${punishment.id}` })
+		.setTimestamp(punishment.date);
+
+	if (punishment.duration) embed.data.description += `\n**Длительность**: ${bot.functions.time(punishment.duration)}`;
+	embed.data.description += `\n\`\`\`${punishment.reason}\`\`\``;
 
 	const deleteRequest = await bot.functions.waitForConfirm(
 		(messageOptions) => interaction.reply(messageOptions),
 		{
 			content: "Вы действительно хотите удалить нарушение?",
-			embeds: [
-				new Embed()
-					.setColor([Colors.Orange, Colors.Red, "e66400", null, Colors.Green, Colors.Green][punishment.type])
-					.setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
-					.setTitle(["Мут", "Бан", "Кик", "Предупреждение", "Размут", "Разбан"][punishment.type])
-					.setDescription(
-						`Модератор: **${escapeMarkdown(moderator.tag)}**
-Время: ${punishment.duration ? `\`${bot.functions.time(punishment.duration)}\` / ` : ""}<t:${parseInt(
-							punishment.date / 1000,
-						)}:R>
-\`\`\` ${escapeCodeBlock(punishment.reason || "Причина не указана")} \`\`\``,
-					)
-					.setFooter({ text: `Нарушение ${punishment.caseId}` })
-					.setTimestamp(punishment.date),
-			],
+			embeds: [embed],
 		},
 		{ collectorTime: 30000, confirmText: "Удалить", cancelText: "Не удалять" },
 	);
 
 	if (deleteRequest.type === "confirm") {
-		await bot.database.punishment.delete({ where: { caseId } });
+		await bot.database.cases.delete({ where: { id: caseNumber } });
 		await deleteRequest.interaction.deferUpdate();
+		if (punishment.type === "mute") {
+			await interaction.guild.members
+				.edit(punishment.userId, {
+					communicationDisabledUntil: null,
+					reason: `Удаление нарушения \`${punishment.id}\``,
+				})
+				.catch(_.noop);
+		}
+		if (punishment.type === "ban") {
+			await interaction.guild.bans.remove(punishment.userId, `Удаление нарушения \`${punishment.id}\``).catch(_.noop);
+		}
 
 		return deleteRequest.interaction.message
 			.edit({
-				content: `**Нарушение с номером \`${punishment.caseId}\` было удалено!**`,
+				content: `**Нарушение с номером \`${punishment.id}\` было удалено!**`,
 				components: [],
 			})
 			.catch(_.noop);
