@@ -4,10 +4,10 @@ const aresRoles = require("../../data/aresRoles");
 
 module.exports = async (member, nickname, role) => {
 	if (!role) {
-		[role] = Object.keys(aresRoles.ids);
+		[role] = Object.keys(aresRoles.nameByRoleId);
 
-		for (const roleId in aresRoles.products) {
-			const productId = aresRoles.products[roleId];
+		for (const roleId in aresRoles.productByRoleId) {
+			const productId = aresRoles.productByRoleId[roleId];
 			if (productId) {
 				const data = await fetch(
 					`https://site.aresmine.ru:8080/payments/price?user=${nickname}&productId=${productId}`,
@@ -20,7 +20,7 @@ module.exports = async (member, nickname, role) => {
 		}
 	}
 
-	const name = aresRoles.ids[role];
+	const name = aresRoles.nameByRoleId[role];
 
 	await bot.database.users.upsert({
 		where: { id: member.id },
@@ -39,7 +39,7 @@ module.exports = async (member, nickname, role) => {
 		nickname !== member.nickname ||
 		!_.isEqual(
 			member._roles
-				.filter((roleId) => !(roleId in aresRoles.ids))
+				.filter((roleId) => !(roleId in aresRoles.nameByRoleId))
 				.concat(role)
 				.sort(),
 			member._roles.sort(),
@@ -47,7 +47,7 @@ module.exports = async (member, nickname, role) => {
 	) {
 		await member.edit({
 			nick: nickname,
-			roles: member._roles.filter((roleId) => !(roleId in aresRoles.ids)).concat(role),
+			roles: member._roles.filter((roleId) => !(roleId in aresRoles.nameByRoleId)).concat(role),
 		});
 	}
 

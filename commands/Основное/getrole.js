@@ -39,7 +39,7 @@ module.exports.run = async (interaction) => {
 
 	await interaction.member.edit({
 		nick: null,
-		roles: interaction.member._roles.filter((roleId) => !aresRoles.ids[roleId]),
+		roles: interaction.member._roles.filter((roleId) => !aresRoles.nameByRoleId[roleId]),
 	});
 	await interaction.guild.channels.cache.get("1002658016681807952").send({
 		content: `<@557929486931460106>\nПринимаем заявку от ${interaction.user}?`,
@@ -93,7 +93,7 @@ module.exports.command = new SlashCommandBuilder()
 			.setName("донат")
 			.setDescription("Выберите ваш донат на сервере AresMine.")
 			.setChoices(
-				...Object.entries(aresRoles.ids).map(([id, name]) => {
+				...Object.entries(aresRoles.nameByRoleId).map(([id, name]) => {
 					return { name, value: id };
 				}),
 			),

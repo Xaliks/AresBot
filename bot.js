@@ -84,10 +84,13 @@ bot.database = new PrismaClient().$extends({
 					});
 
 					if (document.id) {
+						const cache = bot.cache[collectionName];
 						// Обновляем документ отсутствующими значениями из кеша (если есть)
-						if (bot.cache[collectionName].get(document.id)) {
-							document = _.merge({}, bot.cache[collectionName].get(document.id), document);
-						} else bot.cache[collectionName].set(document.id, document);
+						if (cache.get(document.id)) {
+							document = _.mergeWith({}, cache.get(document.id), document, (cacheValue, documentValue) => {
+								if (_.isArray(documentValue)) return documentValue;
+							});
+						} else cache.set(document.id, document);
 					}
 
 					return document;

@@ -2,7 +2,7 @@ const { Colors, escapeMarkdown, time, PermissionFlagsBits } = require("discord.j
 const Embed = require("../../system/structures/Embed");
 
 module.exports = async (message) => {
-	if (message.author.bot || message.guildId !== bot.config.GuildId) return;
+	if (message.author?.bot || message.guildId !== bot.config.GuildId) return;
 
 	if (message.partial) return;
 
