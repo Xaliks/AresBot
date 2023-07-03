@@ -5,7 +5,6 @@ const {
 	StringSelectMenuBuilder,
 	PermissionFlagsBits,
 	UserSelectMenuBuilder,
-	escapeMarkdown,
 	OverwriteType,
 	ButtonBuilder,
 	ButtonStyle,
@@ -15,24 +14,116 @@ const {
 const { fetch } = require("undici");
 const _ = require("lodash");
 const Embed = require("../system/structures/Embed");
-const emojis = require("../data/emojis.json");
+const aresRoles = require("../data/aresRoles");
 
 module.exports = async (interaction) => {
-	const [, type, ...args] = interaction.customId.split(":");
+	const [, commandName, ...args] = interaction.customId.split(":");
 
-	const commandName = args.shift();
+	const channel = interaction.guild.channels.cache.get(interaction.member.voice.channelId);
+	const cacheChannel = bot.cache.voiceChannels.get(channel?.id);
 
-	if (
-		interaction.member.voice.channel?.parentId !== process.env.VoiceRoomCategoryId ||
-		interaction.member.voice.channelId === process.env.VoiceRoomCreateChannelId ||
-		!bot.cache.voiceChannels.has(interaction.member.voice.channelId)
-	) {
-		return bot.functions.error(interaction, "Вы должны находиться в приватке!", { messageOptions: { ephemeral: true } });
-	}
-
-	const cacheChannel = bot.cache.voiceChannels.get(interaction.member.voice.channelId);
+	if (!cacheChannel) return bot.functions.error(interaction, "Вы должны находиться в приватке!");
 
 	if (commandName === "owner") {
+		const actionType = args.shift();
+
+		if (actionType === "transfer") {
+			if (cacheChannel.ownerId !== interaction.user.id) {
+				return bot.functions.error(interaction, "Вы не владелец приватки!");
+			}
+
+			await interaction.deferUpdate();
+
+			const membersType = args.shift();
+			if (!membersType) {
+				const inVoiceMembers = channel.members.filter((member) => member.id !== interaction.user.id);
+
+				return interaction.editReply({
+					content: `### :warning: Передача прав на приватку полностью забирает их у вас!
+
+Пожалуйста, выберите участника, которому вы хотите передать права на приватку.
+
+Если участника нет в вашей приватке, воспользуйтесь поиском среди всех участников сервера.`,
+					components: _.chunk(inVoiceMembers.toJSON(), 25)
+						.map((members, index) => {
+							return {
+								type: 1,
+								components: [
+									new StringSelectMenuBuilder()
+										.setCustomId(`voiceRooms:${commandName}:${actionType}:select`)
+										.setMaxValues(1)
+										.setPlaceholder(`Среди участников приватки ${index * 25 + 1}-${index * 25 + 25}`)
+										.setOptions(
+											...members.map((member) => {
+												return { label: member.user.username, value: member.id };
+											}),
+										),
+								],
+							};
+						})
+						.concat([
+							{
+								type: 1,
+								components: [
+									new UserSelectMenuBuilder()
+										.setCustomId(`voiceRooms:${commandName}:${actionType}:all`)
+										.setMaxValues(1)
+										.setPlaceholder("Среди всех (впишите никнейм)"),
+								],
+							},
+						]),
+				});
+			}
+
+			const member =
+				membersType === "all"
+					? interaction.members.first()
+					: await interaction.guild.members.fetch(interaction.values[0]).catch(_.noop);
+
+			if (!member) {
+				return bot.functions.error(
+					interaction,
+					"Что-то произошло, и я не смог найти участника! Похоже, что участник вышел с сервера.",
+				);
+			}
+
+			if (member.id === interaction.user.id) {
+				return bot.functions.error(interaction, "Вы не можете сделать это действие с собой!");
+			}
+
+			await bot.database.voiceChannels.update({
+				where: { id: channel.id },
+				data: { ownerId: member.id },
+			});
+
+			return interaction.editReply({
+				content: `Вы передали права на приватку участнику ${member}!`,
+				components: [],
+			});
+		}
+
+		if (actionType === "get") {
+			await interaction.deferUpdate();
+
+			if (cacheChannel.ownerId === interaction.user.id) {
+				return bot.functions.error(interaction, "Вы уже владелец приватки!");
+			}
+
+			if (channel.members.has(cacheChannel.ownerId)) {
+				return bot.functions.error(interaction, "Владелец приватки находится в канале!");
+			}
+
+			await bot.database.voiceChannels.update({
+				where: { id: channel.id },
+				data: { ownerId: interaction.user.id },
+			});
+
+			return interaction.editReply({
+				content: "Теперь вы владелец приватки!",
+				components: [],
+			});
+		}
+
 		return interaction.reply({
 			ephemeral: true,
 			content: "Что вы хотите сделать?",
@@ -41,12 +132,12 @@ module.exports = async (interaction) => {
 					type: 1,
 					components: [
 						new ButtonBuilder()
-							.setCustomId(`voiceRooms:${type}:transferOwner`)
+							.setCustomId(`voiceRooms:${commandName}:transfer`)
 							.setStyle(ButtonStyle.Secondary)
 							.setLabel("Передать права"),
 						new ButtonBuilder()
-							.setCustomId(`voiceRooms:${type}:vip:getOwner`)
-							.setStyle(ButtonStyle.Primary)
+							.setCustomId(`voiceRooms:${commandName}:get`)
+							.setStyle(ButtonStyle.Secondary)
 							.setLabel("Забрать права"),
 					],
 				},
@@ -54,84 +145,13 @@ module.exports = async (interaction) => {
 		});
 	}
 
-	if (cacheChannel.ownerId !== interaction.user.id && args[0] !== "getOwner") {
-		return bot.functions.error(interaction, "Вы не владелец приватки!", { messageOptions: { ephemeral: true } });
-	}
-
-	if (commandName === "transferOwner") {
-		const inVoiceMembers = interaction.member.voice.channel.members.filter((member) => member.id !== interaction.user.id);
-
-		const [membersType] = args;
-
-		if (!membersType) {
-			return interaction.update({
-				content: `⚠ **ВНИМАНИЕ! Передача прав на приватку полностью забирает их у вас!**
-
-Пожалуйста, выберите участника, которому вы хотите передать права на приватку.
-
-Если участника нет в вашей приватке, воспользуйтесь поиском среди всех участников сервера.`,
-				components: _.chunk(inVoiceMembers.toJSON(), 25)
-					.map((members, index) => {
-						return {
-							type: 1,
-							components: [
-								new StringSelectMenuBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:select`)
-									.setMaxValues(1)
-									.setPlaceholder(`Среди участников приватки (№${index + 1})`)
-									.setOptions(
-										...members.map((member) => {
-											return { label: member.user.username, value: member.id };
-										}),
-									),
-							],
-						};
-					})
-					.concat([
-						{
-							type: 1,
-							components: [
-								new UserSelectMenuBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:all`)
-									.setMaxValues(1)
-									.setPlaceholder("Среди всех (впишите никнейм)"),
-							],
-						},
-					]),
-			});
-		}
-
-		const member =
-			membersType === "all" ? interaction.members.first() : interaction.guild.members.resolve(interaction.values[0]);
-
-		if (!member) {
-			return bot.functions.error(
-				interaction,
-				"Что-то произошло, и я не смог найти участника! Похоже, что участник вышел с сервера.",
-				{
-					messageOptions: { ephemeral: true },
-				},
-			);
-		}
-
-		await interaction.update({
-			content: `Вы передали права на приватку участнику ${member}!`,
-			components: [],
-		});
-
-		return bot.database.voiceChannels.update({
-			where: { id: cacheChannel.id },
-			data: { ownerId: member.id },
-		});
-	}
+	if (cacheChannel.ownerId !== interaction.user.id) return bot.functions.error(interaction, "Вы не владелец приватки!");
 
 	if (commandName === "name") {
-		let newName = interaction.fields?.getTextInputValue("name") || args[0];
-
-		if (!newName) {
+		if (!interaction.isModalSubmit()) {
 			return interaction.showModal(
 				new ModalBuilder()
-					.setCustomId(`voiceRooms:${type}:${commandName}`)
+					.setCustomId(`voiceRooms:${commandName}`)
 					.setTitle("Введите новое имя приватки")
 					.addComponents({
 						type: 1,
@@ -149,43 +169,28 @@ module.exports = async (interaction) => {
 		}
 
 		await interaction.deferReply({ ephemeral: true });
-		newName = newName.trim();
+
+		const newName = interaction.fields.getTextInputValue("name").trim();
 
 		if (bot.config.bannedWords.some((bannedWord) => newName.includes(bannedWord))) {
-			return bot.functions.error(interaction, "Ваше название содержит запрещённые слова!", {
-				messageOptions: { ephemeral: true },
-			});
+			return bot.functions.error(interaction, "Ваше название содержит запрещённые слова!");
 		}
 
-		const newChannel = await editChannel(interaction, { name: newName });
+		const newChannel = await editChannel(interaction, channel.id, { name: newName });
 		if (!newChannel) return;
 
 		if (newChannel.code === 50035) {
-			return bot.functions.error(
-				interaction,
-				`**\` ${newName} \`** Не может быть установлено как новое название канала!`,
-				{
-					messageOptions: { ephemeral: true },
-				},
-			);
+			return bot.functions.error(interaction, `**${newName}** Не может быть установлено как новое название приватки!`);
 		}
 
-		return bot.functions.success(
-			interaction,
-			`Вы переименовали приватку на ${emojis.channel_voice}\`${newChannel.name}\`!`,
-			{
-				messageOptions: { ephemeral: true },
-			},
-		);
+		return bot.functions.success(interaction, `Вы переименовали приватку на **${newChannel.name}**!`);
 	}
 
 	if (commandName === "limit") {
-		const newLimit = interaction.fields?.getTextInputValue("limit") || args[0];
-
-		if (!newLimit) {
+		if (!interaction.isModalSubmit()) {
 			return interaction.showModal(
 				new ModalBuilder()
-					.setCustomId(`voiceRooms:${type}:${commandName}`)
+					.setCustomId(`voiceRooms:${commandName}`)
 					.setTitle("Введите новый лимит участников в приватке")
 					.addComponents({
 						type: 1,
@@ -203,40 +208,34 @@ module.exports = async (interaction) => {
 		}
 
 		await interaction.deferReply({ ephemeral: true });
-		const newChannel = await editChannel(interaction, { user_limit: newLimit.trim() });
+
+		const newLimit = interaction.fields.getTextInputValue("limit").trim();
+
+		const newChannel = await editChannel(interaction, channel.id, { user_limit: newLimit });
 		if (!newChannel) return;
 
 		if (newChannel.code === 50035) {
-			return bot.functions.error(interaction, "Лимит участников должен быть числом от **0** до **99**!", {
-				messageOptions: { ephemeral: true },
-			});
+			return bot.functions.error(interaction, "Лимит участников должен быть числом от **0** до **99**!");
 		}
 
 		return bot.functions.success(
 			interaction,
-			`Вы установили новый лимит участников в приватке ${emojis.channel_voice}\`${newChannel.name}\` - ${emojis.members}\`${newChannel.user_limit}\`!`,
-			{
-				messageOptions: { ephemeral: true },
-			},
+			`Вы установили новый лимит участников в приватке **${newChannel.name}** - **${newChannel.user_limit}**.`,
 		);
 	}
 
 	if (commandName === "privacy") {
-		let canConnect = interaction.member.voice.channel
-			.permissionsFor(interaction.guild.id)
-			.has(PermissionFlagsBits.Connect);
-		let canView = interaction.member.voice.channel
-			.permissionsFor(interaction.guild.id)
-			.has(PermissionFlagsBits.ViewChannel);
-		let canSend = interaction.member.voice.channel
-			.permissionsFor(interaction.guild.id)
-			.has(PermissionFlagsBits.SendMessages);
+		const embed = new Embed().setTitle("Настройки приватки");
 
 		if (!args.length) {
+			const canConnect = everyonePermissions(channel).has(PermissionFlagsBits.Connect);
+			const canView = everyonePermissions(channel).has(PermissionFlagsBits.ViewChannel);
+			const canSend = everyonePermissions(channel).has(PermissionFlagsBits.SendMessages);
+
 			return interaction.reply({
 				ephemeral: true,
 				embeds: [
-					new Embed().setTitle("Настройки приватки").setDescription(`
+					embed.setDescription(`
 ${canConnect ? "✅" : "❌"} Участники **${canConnect ? "могут" : "не могут"}** подключаться к приватке
 ${canView ? "✅" : "❌"} Участники **${canView ? "могут" : "не могут"}** видеть приватку
 ${canSend ? "✅" : "❌"} Участники **${canSend ? "могут" : "не могут"}** писать в чат приватки`),
@@ -246,7 +245,7 @@ ${canSend ? "✅" : "❌"} Участники **${canSend ? "могут" : "не
 						type: 1,
 						components: [
 							new StringSelectMenuBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}:connect`)
+								.setCustomId(`voiceRooms:${commandName}:Connect`)
 								.setMaxValues(1)
 								.setPlaceholder("Подключение")
 								.addOptions(
@@ -259,7 +258,7 @@ ${canSend ? "✅" : "❌"} Участники **${canSend ? "могут" : "не
 						type: 1,
 						components: [
 							new StringSelectMenuBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}:view`)
+								.setCustomId(`voiceRooms:${commandName}:ViewChannel`)
 								.setMaxValues(1)
 								.setPlaceholder("Видимость")
 								.addOptions(
@@ -272,7 +271,7 @@ ${canSend ? "✅" : "❌"} Участники **${canSend ? "могут" : "не
 						type: 1,
 						components: [
 							new StringSelectMenuBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}:chat`)
+								.setCustomId(`voiceRooms:${commandName}:SendMessages`)
 								.setMaxValues(1)
 								.setPlaceholder("Чат")
 								.addOptions(
@@ -285,560 +284,229 @@ ${canSend ? "✅" : "❌"} Участники **${canSend ? "могут" : "не
 			});
 		}
 
-		const permission = interaction.values[0] === "1";
+		await modifyChannelPermissions(channel, {
+			[args[0]]: interaction.values[0] === "1",
+		});
 
-		canView = args[0] === "view" ? permission : canView;
-		canConnect = args[0] === "connect" ? permission : canConnect;
-		canSend = args[0] === "chat" ? permission : canSend;
-
-		await interaction.update({
+		const canConnect = everyonePermissions(channel).has(PermissionFlagsBits.Connect);
+		const canView = everyonePermissions(channel).has(PermissionFlagsBits.ViewChannel);
+		const canSend = everyonePermissions(channel).has(PermissionFlagsBits.SendMessages);
+		return interaction.update({
 			embeds: [
-				new Embed().setTitle("Настройки приватки").setDescription(`
+				embed.setDescription(`
 ${canConnect ? "✅" : "❌"} Участники **${canConnect ? "могут" : "не могут"}** подключаться к приватке
 ${canView ? "✅" : "❌"} Участники **${canView ? "могут" : "не могут"}** видеть приватку
 ${canSend ? "✅" : "❌"} Участники **${canSend ? "могут" : "не могут"}** писать в чат приватки`),
 			],
 		});
-
-		return interaction.member.voice.channel.permissionOverwrites
-			.edit(interaction.guild.id, {
-				ViewChannel: canView,
-				Connect: canConnect,
-				SendMessages: canSend,
-			})
-			.then((newChannel) =>
-				bot.database.voiceChannels.update({
-					where: { id: cacheChannel.id },
-					data: {
-						perms: {
-							set: newChannel.permissionOverwrites.cache.toJSON().map((data) => {
-								return {
-									...data,
-									allow: BigInt(data.allow.bitfield),
-									deny: BigInt(data.deny.bitfield),
-								};
-							}),
-						},
-					},
-				}),
-			);
 	}
 
-	if (commandName === "ban") {
-		const [actionType, membersType] = args;
+	if (commandName === "members") {
+		const actionType = args.shift();
 		if (!actionType) {
 			return interaction.reply({
 				ephemeral: true,
-				content: "Что вы хотите сделать?",
+				content: "Выберите действие",
 				components: [
 					{
 						type: 1,
 						components: [
 							new ButtonBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}:ban`)
-								.setStyle(ButtonStyle.Secondary)
-								.setLabel("Забанить"),
+								.setCustomId(`voiceRooms:${commandName}:ban`)
+								.setStyle(ButtonStyle.Danger)
+								.setLabel("Бан"),
 							new ButtonBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}:unban`)
+								.setCustomId(`voiceRooms:${commandName}:unban`)
+								.setStyle(ButtonStyle.Success)
+								.setLabel("Разбан"),
+							new ButtonBuilder()
+								.setCustomId(`voiceRooms:${commandName}:kick`)
 								.setStyle(ButtonStyle.Secondary)
-								.setLabel("Разбанить"),
+								.setLabel("Кик"),
+						],
+					},
+					{
+						type: 1,
+						components: [
+							new ButtonBuilder()
+								.setCustomId(`voiceRooms:${commandName}:mute`)
+								.setStyle(ButtonStyle.Danger)
+								.setLabel("Мут"),
+							new ButtonBuilder()
+								.setCustomId(`voiceRooms:${commandName}:unmute`)
+								.setStyle(ButtonStyle.Success)
+								.setLabel("Размут"),
 						],
 					},
 				],
 			});
 		}
 
-		const isBan = actionType === "ban";
+		// names: ["которых вы хотите %", "участник был %", "Среди % участников приватки"],
+		// allMembers: Выбор всех участников сервера
+		// permission: Необходимое право для этого действия
+		const action = {
+			kick: { names: ["выгнать", "изгнан", " "] },
+			ban: { names: ["забанить", "забанен", " "], allMembers: true, removePermission: "Connect" },
+			unban: { names: ["разбанить", "разбанен", " забаненных "], addPermission: "Connect" },
+			mute: { names: ["замутить", "замучен", " "], allMembers: true, removePermission: "Speak" },
+			unmute: { names: ["размутить", "размучен", " замученных "], addPermission: "Speak" },
+		}[actionType];
 
+		await interaction.deferUpdate();
+
+		// Может быть all / permission
+		const membersType = args.shift();
 		if (!membersType) {
-			const inVoiceMembers = interaction.member.voice.channel.members.filter(
-				(member) => member.id !== interaction.user.id,
-			);
+			const components = [];
 
-			const bannedVoiceMembers = await Promise.all(
-				interaction.member.voice.channel.permissionOverwrites.cache
-					.filter(
-						(permission) =>
-							permission.id !== interaction.user.id &&
-							permission.type === OverwriteType.Member &&
-							permission.deny.has(PermissionsBitField.Flags.Connect),
-					)
-					.map((permission) => interaction.guild.members.fetch(permission.id)),
-			);
-
-			return interaction.update({
-				content: `Пожалуйста, выберите участника, которого вы хотите **${isBan ? "забанить" : "разбанить"}**.
-
-Если участника нет в вашей приватке, воспользуйтесь поиском среди всех участников сервера.`,
-				components: _.chunk(isBan ? inVoiceMembers.toJSON() : bannedVoiceMembers, 25)
-					.map((members, index) => {
-						return {
-							type: 1,
-							components: [
-								new StringSelectMenuBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:${actionType}:select:${index}`)
-									.setMaxValues(members.length)
-									.setPlaceholder(
-										isBan ? `Среди участников приватки (№${index + 1})` : `Среди забаненных участников (№${index + 1})`,
-									)
-									.setOptions(
-										...members.map((member) => {
-											return { label: member.user.username, value: member.id };
-										}),
-									),
-							],
-						};
-					})
-					.concat([
-						{
-							type: 1,
-							components: [
-								new UserSelectMenuBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:${actionType}:all`)
-									.setMaxValues(25)
-									.setPlaceholder("Среди всех (впишите никнейм)"),
-							],
-						},
-					]),
-			});
-		}
-
-		const members = await Promise.all(
-			membersType === "all"
-				? interaction.members.toJSON().filter((member) => member.id !== interaction.user.id)
-				: interaction.values.map((id) => interaction.guild.members.fetch(id)),
-		);
-
-		if (!members.length) {
-			return bot.functions.error(interaction, "Вы не можете сделать это действие с собой!", {
-				messageOptions: { ephemeral: true },
-			});
-		}
-
-		const permissions = interaction.member.voice.channel.permissionOverwrites.cache;
-		const response = { content: "", components: [] };
-
-		response.content += members
-			.map((member) => {
-				const { allow, deny } = PermissionOverwrites.resolveOverwriteOptions(
-					{ Connect: !isBan, SendMessages: !isBan },
-					permissions.get(member.id),
+			// Первый список участников. Либо фильтр по праву, либо участники приватки
+			let firstMembersList;
+			if (action.addPermission) {
+				firstMembersList = await Promise.all(
+					channel.permissionOverwrites.cache
+						.filter(
+							(permission) =>
+								permission.id !== interaction.user.id &&
+								permission.type === OverwriteType.Member &&
+								permission.deny.has(PermissionsBitField.Flags[action.addPermission]),
+						)
+						.map((permission) => interaction.guild.members.fetch(permission.id)),
 				);
+			} else firstMembersList = channel.members.filter((member) => member.id !== interaction.user.id).toJSON();
 
-				permissions.set(member.id, { id: member.id, type: 1, allow, deny });
-
-				return `${member} был **${isBan ? "забанен" : "разбанен"}**!`;
-			})
-			.join("\n");
-
-		await interaction.update(response);
-
-		await interaction.member.voice.channel.permissionOverwrites.set(permissions).then((newChannel) =>
-			bot.database.voiceChannels.update({
-				where: { id: cacheChannel.id },
-				data: {
-					perms: {
-						set: newChannel.permissionOverwrites.cache.toJSON().map((data) => {
-							return {
-								...data,
-								allow: BigInt(data.allow.bitfield),
-								deny: BigInt(data.deny.bitfield),
-							};
-						}),
-					},
-				},
-			}),
-		);
-
-		return members.forEach((member) => {
-			if (isBan && member.voice.channelId === cacheChannel.id) {
-				member.voice.disconnect().catch(_.noop);
-			}
-		});
-	}
-
-	if (commandName === "mute") {
-		const [actionType, membersType] = args;
-		if (!actionType) {
-			return interaction.reply({
-				ephemeral: true,
-				content: "Что вы хотите сделать?",
-				components: [
-					{
-						type: 1,
-						components: [
-							new ButtonBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}:mute`)
-								.setStyle(ButtonStyle.Secondary)
-								.setLabel("Замутить"),
-							new ButtonBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}:unmute`)
-								.setStyle(ButtonStyle.Secondary)
-								.setLabel("Размутить"),
-						],
-					},
-				],
-			});
-		}
-
-		const isMute = actionType === "mute";
-
-		if (!membersType) {
-			const inVoiceMembers = interaction.member.voice.channel.members.filter(
-				(member) => member.id !== interaction.user.id,
-			);
-			const mutedVoiceMembers = await Promise.all(
-				interaction.member.voice.channel.permissionOverwrites.cache
-					.filter(
-						(permission) =>
-							permission.id !== interaction.user.id &&
-							permission.type === OverwriteType.Member &&
-							permission.deny.has(PermissionsBitField.Flags.Speak),
-					)
-					.map((permission) => interaction.guild.members.fetch(permission.id)),
-			);
-
-			return interaction.update({
-				content: `Пожалуйста, выберите участника, которого вы хотите **${isMute ? "замутить" : "размутить"}**.
-
-Если участника нет в вашей приватке, воспользуйтесь поиском среди всех участников сервера.`,
-				components: _.chunk(isMute ? inVoiceMembers.toJSON() : mutedVoiceMembers, 25)
-					.map((members, index) => {
-						return {
-							type: 1,
-							components: [
-								new StringSelectMenuBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:${actionType}:select`)
-									.setMaxValues(members.length)
-									.setPlaceholder(
-										isMute ? `Среди участников приватки (№${index + 1})` : `Среди замученных участников (№${index + 1})`,
-									)
-									.setOptions(
-										...members.map((member) => {
-											return { label: member.user.username, value: member.id };
-										}),
-									),
-							],
-						};
-					})
-					.concat([
-						{
-							type: 1,
-							components: [
-								new UserSelectMenuBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:${actionType}:all`)
-									.setMaxValues(25)
-									.setPlaceholder("Среди всех (впишите никнейм)"),
-							],
-						},
-					]),
-			});
-		}
-
-		const members = await Promise.all(
-			membersType === "all"
-				? interaction.members.toJSON().filter((member) => member.id !== interaction.user.id)
-				: interaction.values.map((id) => interaction.guild.members.fetch(id)),
-		);
-
-		if (!members.length) {
-			return bot.functions.error(interaction, "Вы не можете сделать это действие с собой!", {
-				messageOptions: { ephemeral: true },
-			});
-		}
-
-		const permissions = interaction.member.voice.channel.permissionOverwrites.cache;
-		const response = { content: "", components: [] };
-
-		response.content += members
-			.map((member) => {
-				const { allow, deny } = PermissionOverwrites.resolveOverwriteOptions(
-					{ Speak: !isMute },
-					permissions.get(member.id),
-				);
-
-				permissions.set(member.id, { id: member.id, type: 1, allow, deny });
-
-				return `${member} был **${isMute ? "замучен" : "размучен"}**!`;
-			})
-			.join("\n");
-
-		await interaction.update(response);
-
-		await interaction.member.voice.channel.permissionOverwrites.set(permissions).then((newChannel) =>
-			bot.database.voiceChannels.update({
-				where: { id: cacheChannel.id },
-				data: {
-					perms: {
-						set: newChannel.permissionOverwrites.cache.toJSON().map((data) => {
-							return {
-								...data,
-								allow: BigInt(data.allow.bitfield),
-								deny: BigInt(data.deny.bitfield),
-							};
-						}),
-					},
-				},
-			}),
-		);
-
-		return members.forEach((member) => {
-			if (member.voice.channelId === cacheChannel.id) {
-				member.voice.setChannel("681166653052289065").catch(_.noop); // Перемещение в АФК для обновления мута
-				member.voice.setChannel(cacheChannel.id).catch(_.noop);
-			}
-		});
-	}
-
-	if (commandName === "kick") {
-		const voiceMembers = interaction.member.voice.channel.members.filter((member) => member.id !== interaction.user.id);
-		if (!voiceMembers.size) {
-			return bot.functions.error(interaction, "У вас нет участников в приватке!", {
-				messageOptions: { ephemeral: true },
-			});
-		}
-
-		const id = interaction.values?.[0];
-		if (!id) {
-			const components = _.chunk(voiceMembers.toJSON(), 25);
-
-			return interaction.reply({
-				ephemeral: true,
-				content: "Пожалуйста, выберите участника, которого вы хотите выгнать.",
-				components: components.map((members, index) => {
+			components.push(
+				..._.chunk(firstMembersList, 25).map((members, index) => {
 					return {
 						type: 1,
 						components: [
 							new StringSelectMenuBuilder()
-								.setCustomId(`voiceRooms:${type}:${commandName}`)
-								.setMaxValues(1)
-								.setPlaceholder(`Список участников приватки №${index + 1}`)
+								.setCustomId(`voiceRooms:${commandName}:${actionType}:permission:${index}`)
+								.setMaxValues(members.length)
+								.setPlaceholder(`Среди${action.names[2]}участников приватки ${index * 25 + 1}-${index * 25 + 25}`)
 								.setOptions(
 									...members.map((member) => {
-										return { label: member.user.username, value: member.id };
+										return { label: member.displayName, value: member.id };
 									}),
 								),
 						],
 					};
 				}),
-			});
-		}
+			);
 
-		const member = voiceMembers.get(id);
-		if (!member) {
-			return bot.functions.error(interaction, "Этого участника больше нет в вашей приватке!", {
-				messageOptions: { ephemeral: true },
-			});
-		}
-
-		await interaction.update({
-			content: `${member} / **${escapeMarkdown(member.user.username)}** был изгнан из вашей приватки!`,
-			components: [],
-		});
-
-		return member.voice.disconnect().catch(_.noop);
-	}
-
-	if (commandName === "vip") {
-		const vipCommandName = args.shift();
-
-		if (vipCommandName === "chatClear") {
-			let deleteCount = interaction.fields?.getTextInputValue("deleteCount") || args[0];
-
-			if (!deleteCount) {
-				return interaction.showModal(
-					new ModalBuilder()
-						.setCustomId(`voiceRooms:${type}:${commandName}:${vipCommandName}`)
-						.setTitle("Введите количество удаляемых сообщений")
-						.addComponents({
-							type: 1,
-							components: [
-								new TextInputBuilder()
-									.setCustomId("deleteCount")
-									.setMaxLength(3)
-									.setRequired(true)
-									.setStyle(TextInputStyle.Short)
-									.setLabel("Число сообщений")
-									.setPlaceholder("169"),
-							],
-						}),
-				);
-			}
-
-			await interaction.deferReply({ ephemeral: true });
-
-			deleteCount = parseInt(deleteCount);
-			if (!deleteCount) {
-				return bot.functions.error(interaction, "Количество сообщений должно быть числом!", {
-					messageOptions: { ephemeral: true },
-				});
-			}
-
-			if (deleteCount > 100) {
-				return bot.functions.error(interaction, "Число удаляемых сообщений не должно быть больше `100`!", {
-					messageOptions: { ephemeral: true },
-				});
-			}
-
-			await interaction.member.voice.channel.bulkDelete(deleteCount, true);
-
-			return interaction.editReply({
-				content: `Было успешно удалено ${deleteCount} сообщений!`,
-			});
-		}
-
-		if (vipCommandName === "chatMute") {
-			const [actionType, membersType] = args;
-			if (!actionType) {
-				return interaction.reply({
-					ephemeral: true,
-					content: "Что вы хотите сделать?",
+			// Второй список участников. Поиск по всем участникам сервера.
+			if (action.allMembers) {
+				components.push({
+					type: 1,
 					components: [
-						{
-							type: 1,
-							components: [
-								new ButtonBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:${vipCommandName}:mute`)
-									.setStyle(ButtonStyle.Secondary)
-									.setLabel("Замутить"),
-								new ButtonBuilder()
-									.setCustomId(`voiceRooms:${type}:${commandName}:${vipCommandName}:unmute`)
-									.setStyle(ButtonStyle.Secondary)
-									.setLabel("Размутить"),
-							],
-						},
+						new UserSelectMenuBuilder()
+							.setCustomId(`voiceRooms:${commandName}:${actionType}:all`)
+							.setMaxValues(25)
+							.setPlaceholder("Среди всех (впишите никнейм)"),
 					],
 				});
 			}
 
-			const isMute = actionType === "mute";
-
-			if (!membersType) {
-				const inVoiceMembers = interaction.member.voice.channel.members.filter(
-					(member) => member.id !== interaction.user.id,
-				);
-				const mutedVoiceMembers = await Promise.all(
-					interaction.member.voice.channel.permissionOverwrites.cache
-						.filter(
-							(permission) =>
-								permission.id !== interaction.user.id &&
-								permission.type === OverwriteType.Member &&
-								permission.deny.has(PermissionsBitField.Flags.SendMessages),
-						)
-						.map((permission) => interaction.guild.members.fetch(permission.id)),
-				);
-
-				return interaction.update({
-					content: `Пожалуйста, выберите участника, которого вы хотите **${isMute ? "замутить" : "размутить"} в чате**.
-
-Если участника нет в вашей приватке, воспользуйтесь поиском среди всех участников сервера.`,
-					components: _.chunk(isMute ? inVoiceMembers.toJSON() : mutedVoiceMembers, 25)
-						.map((members, index) => {
-							return {
-								type: 1,
-								components: [
-									new StringSelectMenuBuilder()
-										.setCustomId(`voiceRooms:${type}:${commandName}:${vipCommandName}:${actionType}:select`)
-										.setMaxValues(members.length)
-										.setPlaceholder(
-											isMute ? `Среди участников приватки (№${index + 1})` : `Среди замученных участников (№${index + 1})`,
-										)
-										.setOptions(
-											...members.map((member) => {
-												return { label: member.user.username, value: member.id };
-											}),
-										),
-								],
-							};
-						})
-						.concat([
-							{
-								type: 1,
-								components: [
-									new UserSelectMenuBuilder()
-										.setCustomId(`voiceRooms:${type}:${commandName}:${vipCommandName}:${actionType}:all`)
-										.setMaxValues(25)
-										.setPlaceholder("Среди всех (впишите никнейм)"),
-								],
-							},
-						]),
-				});
+			if (!components.length) {
+				return bot.functions.error(interaction, `В Вашей приватке нет${action.names[2]}участников!`);
 			}
 
-			const members = await Promise.all(
-				membersType === "all"
-					? interaction.members.toJSON().filter((member) => member.id !== interaction.user.id)
-					: interaction.values.map((id) => interaction.guild.members.fetch(id)),
+			return interaction.editReply({
+				content: `Выберите участников, которых вы хотите ${action.names[0]}`,
+				components,
+			});
+		}
+
+		const members =
+			membersType === "all"
+				? interaction.members.toJSON().filter((member) => member.id !== interaction.user.id)
+				: interaction.values.map((id) => interaction.guild.members.cache.get(id)).filter((m) => m);
+
+		if (!members.length) {
+			return bot.functions.error(interaction, "Похоже, что выбранные участники вышли с сервера!");
+		}
+
+		if (!members.filter((member) => member.id !== interaction.user.id).length) {
+			return bot.functions.error(interaction, "Вы не можете сделать это действие с собой!");
+		}
+
+		if (action.removePermission || action.addPermission) {
+			const newPerms = {};
+			if (action.removePermission) newPerms[action.removePermission] = false;
+			if (action.addPermission) newPerms[action.addPermission] = true;
+
+			await modifyChannelPermissions(
+				channel,
+				newPerms,
+				members.map((member) => member.id),
 			);
 
-			if (!members.length) {
-				return bot.functions.error(interaction, "Вы не можете сделать это действие с собой!", {
-					messageOptions: { ephemeral: true },
-				});
-			}
-
-			const permissions = interaction.member.voice.channel.permissionOverwrites.cache;
-			const response = { content: "", components: [] };
-
-			response.content += members
-				.map((member) => {
-					const { allow, deny } = PermissionOverwrites.resolveOverwriteOptions(
-						{ SendMessages: !isMute },
-						permissions.get(member.id),
-					);
-
-					permissions.set(member.id, { id: member.id, type: 1, allow, deny });
-
-					return `${member} был **${isMute ? "замучен" : "размучен"} в чате**!`;
-				})
-				.join("\n");
-
-			await interaction.update(response);
-
-			return interaction.member.voice.channel.permissionOverwrites.set(permissions).then((newChannel) =>
-				bot.database.voiceChannels.update({
-					where: { id: cacheChannel.id },
-					data: {
-						perms: {
-							set: newChannel.permissionOverwrites.cache.toJSON().map((data) => {
+			await bot.database.voiceChannels.update({
+				where: { id: cacheChannel.id },
+				data: {
+					perms: {
+						set: channel.permissionOverwrites.cache
+							.filter((permission) => permission.type === OverwriteType.Member)
+							.toJSON()
+							.map((data) => {
 								return {
 									...data,
 									allow: BigInt(data.allow.bitfield),
 									deny: BigInt(data.deny.bitfield),
 								};
 							}),
-						},
 					},
-				}),
-			);
+				},
+			});
 		}
 
-		if (vipCommandName === "getOwner") {
-			if (cacheChannel.ownerId === interaction.user.id) {
-				return bot.functions.error(interaction, "Вы уже владелец приватки!", { messageOptions: { ephemeral: true } });
-			}
+		await interaction.editReply({
+			content: members.map((member) => `${member} был **${action.names[1]}**!`).join("\n"),
+			components: [],
+		});
 
-			if (interaction.member.voice.channel.members.has(cacheChannel.ownerId)) {
-				return bot.functions.error(interaction, "Владелец приватки находится в канале!", {
-					messageOptions: { ephemeral: true },
-				});
-			}
-
-			await interaction.update({
-				content: "Теперь вы владелец приватки!",
-				components: [],
+		if (actionType === "ban" || actionType === "kick") {
+			return members.forEach((member) => {
+				if (member.voice.channelId === channel.id) {
+					member.voice.disconnect().catch(_.noop);
+				}
 			});
-
-			return bot.database.voiceChannels.update({
-				where: { id: cacheChannel.id },
-				data: { ownerId: interaction.user.id },
+		}
+		if (actionType === "mute") {
+			return members.forEach((member) => {
+				if (member.voice.channelId === channel.id) {
+					member.voice.setChannel("690121104483811361").catch(_.noop); // Перемещение в АФК для обновления мута
+					member.voice.setChannel(channel.id).catch(_.noop);
+				}
 			});
 		}
 	}
 };
 
-async function editChannel(interaction, newData, endpoint = "") {
-	const response = await fetch(`https://discord.com/api/v10/channels/${interaction.member.voice.channelId}${endpoint}`, {
+function everyonePermissions(channel) {
+	return channel.permissionsFor(Object.keys(aresRoles.nameByRoleId)[0]);
+}
+
+async function modifyChannelPermissions(channel, newPerms, ids) {
+	ids ||= Object.keys(aresRoles.nameByRoleId);
+
+	const permissionOverwrites = channel.permissionOverwrites.cache;
+
+	ids.forEach((id) => {
+		const { allow, deny } = PermissionOverwrites.resolveOverwriteOptions(newPerms, permissionOverwrites.get(id));
+		permissionOverwrites.set(id, {
+			id,
+			type: channel.guild.roles.cache.has(id) ? OverwriteType.Role : OverwriteType.Member,
+			allow,
+			deny,
+		});
+	});
+
+	await channel.edit({ permissionOverwrites });
+}
+
+async function editChannel(interaction, channelId, newData, endpoint = "") {
+	const response = await fetch(`https://discord.com/api/v10/channels/${channelId}${endpoint}`, {
 		method: "PATCH",
 		headers: { Authorization: `Bot ${bot.token}`, "User-Agent": "DiscordBot", "Content-Type": "application/json" },
 		body: JSON.stringify(newData),
@@ -848,10 +516,7 @@ async function editChannel(interaction, newData, endpoint = "") {
 		await bot.functions.error(
 			interaction,
 			`Вы сможете изменить приватку только **<t:${parseInt((Date.now() + response.retry_after * 1000) / 1000)}:R>**!`,
-			{
-				messageOptions: { ephemeral: true },
-				embedOptions: { title: "Тайм-аут!" },
-			},
+			{ embedOptions: { title: ":x: Тайм-аут!" } },
 		);
 
 		return false;

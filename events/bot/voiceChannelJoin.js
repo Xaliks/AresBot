@@ -49,7 +49,7 @@ module.exports = async (voiceState, switched = false) => {
 			type: ChannelType.GuildVoice,
 			parent,
 			permissionOverwrites,
-			name: `Канал ${member.user.username}`,
+			name: member.displayName,
 		});
 
 		try {
