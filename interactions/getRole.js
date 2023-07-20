@@ -2,19 +2,19 @@ module.exports = async (interaction) => {
 	const [, type, userId, minecraftNickname, requestedRoleId] = interaction.customId.split(":");
 
 	const member = await interaction.guild.members.fetch(userId).catch(() => null);
-	if (!member) {
-		const deleteRequest = await bot.functions.waitForConfirm(
-			(data) => interaction.reply(data),
-			{ content: "Чела нет на сервере. Удалять заявку?", ephemeral: true },
-			{ collectorTime: 30000, confirmText: "Удалить", cancelText: "Оставить" },
-		);
-
-		if (deleteRequest === "confirm") interaction.message.delete();
-
-		return;
-	}
-
 	if (type === "acceptRequest") {
+		if (!member) {
+			const deleteRequest = await bot.functions.waitForConfirm(
+				(data) => interaction.reply(data),
+				{ content: "Чела нет на сервере. Удалять заявку?", ephemeral: true },
+				{ collectorTime: 30000, confirmText: "Удалить", cancelText: "Оставить" },
+			);
+
+			if (deleteRequest.type === "confirm") interaction.message.delete();
+
+			return;
+		}
+
 		// Меняем ник участника, чтобы он сохранился после изменения ника у юзера
 		await bot.functions.updateRole(member, minecraftNickname, requestedRoleId);
 
@@ -25,7 +25,7 @@ module.exports = async (interaction) => {
 	} else {
 		await interaction.reply({ content: "​​Удаляю заявку", ephemeral: true });
 
-		await member.setNickname(null);
+		await member?.setNickname(null);
 	}
 
 	return interaction.message.delete();
