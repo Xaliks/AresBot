@@ -14,7 +14,7 @@ module.exports = async (message, text, { command, messageOptions = {}, embedOpti
 		await message[replyFunction]({
 			ephemeral: true,
 			...messageOptions,
-			embeds: [new Embed({ title: "❌ Ошибка", description: text, ...embedOptions })],
+			embeds: [new Embed({ description: text, ...embedOptions }).setErrorTitle()],
 		});
 
 		return true;

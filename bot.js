@@ -6,9 +6,13 @@ const { Client, GatewayIntentBits, Partials, Collection } = require("discord.js"
 const { readdirSync } = require("node:fs");
 const { PrismaClient } = require("@prisma/client");
 const _ = require("lodash");
-const { Manager } = require("./system/structures/Erela");
+const { Manager: MusicManager } = require("./system/structures/MusicManager");
 const Logger = require("./system/structures/Logger");
 const defaultData = require("./system/prisma/defaultData");
+
+_.capitalize = (string) => {
+	return `${string.charAt(0).toUpperCase()}${string.slice(1)}`;
+};
 
 global.bot = new Client({
 	intents: [
@@ -25,13 +29,7 @@ global.bot = new Client({
 });
 
 bot.config = require("./config");
-bot.player = new Manager({
-	nodes: bot.config.lavalinkNodes,
-	send(id, payload) {
-		const guild = global.bot.guilds.cache.get(id);
-		if (guild) guild.shard.send(payload);
-	},
-});
+bot.musicManager = new MusicManager();
 bot.commands = new Collection();
 bot.timestamps = new Map();
 bot.functions = {};
@@ -111,5 +109,4 @@ bot.database = new PrismaClient().$extends({
 
 bot.login(process.env.BotToken);
 bot.on("ready", require("./events/bot/ready"));
-bot.on("raw", (d) => global.bot.player.updateVoiceState(d));
 process.on("unhandledRejection", (...error) => Logger.error("unhandledRejection", ...error));

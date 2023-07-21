@@ -8,10 +8,9 @@ module.exports = {
 
 	lavalinkNodes: [
 		{
-			identifier: "1",
-			host: "d6.apexnodes.xyz",
-			port: 20185,
-			password: "AresBot haha",
+			name: "ApexNodes",
+			url: "d6.apexnodes.xyz:20185",
+			auth: "AresBot",
 			secure: false,
 		},
 	],

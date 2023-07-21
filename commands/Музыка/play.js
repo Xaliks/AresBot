@@ -1,4 +1,7 @@
-const { SlashCommandSubcommandBuilder, SlashCommandStringOption, PermissionFlagsBits } = require("discord.js");
+const { SlashCommandBuilder, SlashCommandStringOption } = require("discord.js");
+const { LoadType } = require("../../system/structures/MusicManager");
+
+const availableSearchServices = ["ytsearch"];
 
 module.exports.run = async (interaction) => {
 	await interaction.deferReply();
@@ -9,7 +12,7 @@ module.exports.run = async (interaction) => {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", { command: this });
 	}
 	if (
-		interaction.guild.members.me.voice.channel &&
+		interaction.guild.members.me.voice.channelId &&
 		interaction.guild.members.me.voice.channelId !== interaction.member.voice.channelId
 	) {
 		return bot.functions.error(
@@ -20,80 +23,62 @@ module.exports.run = async (interaction) => {
 			},
 		);
 	}
-	if (
-		!interaction.member.voice.channel.permissionsFor(interaction.guild.members.me).has(PermissionFlagsBits.Connect) ||
-		(interaction.member.voice.channel.userLimit &&
-			interaction.member.voice.channel.userLimit <= interaction.member.voice.channel.members.size)
-	) {
-		return bot.functions.error(interaction, `Я не могу зайти в канал <#${interaction.member.voice.channelId}>!`, {
-			command: this,
-		});
+
+	const node = bot.musicManager.idealNode;
+	if (!node) {
+		return bot.functions.error(interaction, "Сейчас нет доступных сервисов для проигрывания музыки!", { command: this });
 	}
 
-	const player = bot.player.create({
-		guild: interaction.guild.id,
-		voiceChannel: interaction.member.voice.channel.id,
-		textChannel: interaction.channel.id,
-	});
-
-	const search = await bot.player.search(query, interaction.user);
-	if (search.loadType === "NO_MATCHES") {
-		return interaction.editReply({
-			content: "` ❔ ` Ничего не удалось найти!",
-		});
+	// eslint-disable-next-line prefer-const
+	let [searchService, ...search] = query.split(":");
+	if (!search?.length || !availableSearchServices.includes(searchService)) {
+		search.unshift(searchService);
+		searchService = "ytsearch";
 	}
 
-	if (search.loadType === "PLAYLIST_LOADED") {
-		for (const track of search.tracks) {
-			player.queue.add(track);
-		}
-
-		interaction.editReply({
-			content: `\` ➕ \` Плейлист **${search.playlist.name}** успешно загружен!
-> Добавлено **\` ${search.tracks.length} \`** треков. Длительность плейлиста: **${humanizeTime(
-				search.playlist.duration,
-			)}**`,
-		});
-	} else {
-		const [track] = search.tracks;
-		player.queue.add(track);
-
-		interaction.editReply({
-			content: `\` ➕ \` Трек **[${track.title}](<${track.uri}>)** добавлен в очередь!`,
-		});
+	const result = await node.rest.resolve(`${searchService}:${search.join(":")}`);
+	if (!result?.data.length) {
+		return bot.functions.error(interaction, "По вашему запросу ничего не найдено!", { command: this });
 	}
 
-	if (!player.playing && !player.paused && (!player.queue.size || player.queue.totalSize === search.tracks.length)) {
-		player.connect();
-		return player.play();
+	if (result.loadType === LoadType.SEARCH) {
+		const player = await bot.musicManager.joinVoiceChannel({
+			guildId: interaction.guildId,
+			shardId: interaction.guild.shardId,
+			channelId: interaction.member.voice.channelId,
+			deaf: true,
+			mute: false,
+		});
+
+		const [track] = result.data;
+
+		player.playTrack({
+			track,
+			options: { filters: { volume: 0.2 } },
+			requestedBy: interaction.user,
+			textChannel: interaction.channel,
+		});
+
+		return bot.functions.success(
+			interaction,
+			`Трек [\`${track.info.title}\`](<${track.info.uri}>) **[${bot.functions.humanizeTime(
+				track.info.length,
+				false,
+			)}]** был добавлен в очередь!`,
+		);
 	}
 };
 
-function humanizeTime(ms) {
-	const temp = [];
-	const seconds = Math.floor((ms / 1000) % 60);
-	const minutes = Math.floor((ms / 1000 / 60) % 60);
-	const hours = Math.floor(ms / 1000 / 60 / 60);
-
-	if (hours > 0) temp.push(hours.toString().length === 1 ? `0${hours}` : hours);
-	temp.push(minutes.toString().length === 1 ? `0${minutes}` : minutes);
-	temp.push(seconds.toString().length === 1 ? `0${seconds}` : seconds);
-
-	return temp.join(":");
-}
-
-module.exports.command = new SlashCommandSubcommandBuilder()
+module.exports.command = new SlashCommandBuilder()
 	.setName("play")
 	.setDescription("Играть трек.")
 	.addStringOption(new SlashCommandStringOption().setRequired(true).setName("запрос").setDescription("Поиск трека"));
 
 module.exports.help = {
-	topCommandName: "music",
 	name: this.command.name,
 	description: this.command.description,
 	memberPermissions: this.command.default_member_permissions,
 
-	cooldown: 2_000,
 	category: "Музыка",
 	hideHelp: false,
 };

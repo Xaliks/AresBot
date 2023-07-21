@@ -24,9 +24,7 @@ module.exports = async (message) => {
 
 	const attachments = [];
 	if (message.attachments.size) {
-		const messageAttachments = await bot.functions.getSavedFileLink(
-			message.attachments.toJSON().filter((attachment) => attachment.size < 25_000_000),
-		);
+		const messageAttachments = await bot.functions.saveAttachments(message.attachments.toJSON());
 
 		if (messageAttachments.length) {
 			attachments.push(...messageAttachments.map((attachment) => `[Вложение ${attachment.name}]\n${attachment.url}`));

@@ -28,6 +28,29 @@ module.exports = async (voiceState, switched = false) => {
 					.setTimestamp(null),
 			],
 		});
+
+		if (voiceState.id === bot.user.id) {
+			const player = bot.musicManager.players.get(voiceState.guild.id);
+			if (player) {
+				player.playerMessage
+					?.edit({
+						embeds: [
+							new Embed(player.playerMessage.embeds[0].data)
+								.setFields()
+								.setDescription("Меня выгнали из канала. Воспроизведение окончено."),
+						],
+					})
+					.catch(_.noop);
+
+				player.textChannel
+					?.send({
+						embeds: [new Embed().setErrorTitle().setDescription("Меня выгнали из канала. Воспроизведение остановлено.")],
+					})
+					.catch(_.noop);
+
+				player.destroyPlayer(false);
+			}
+		}
 	}
 
 	// Приватки

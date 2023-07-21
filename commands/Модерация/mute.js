@@ -71,7 +71,7 @@ module.exports.run = async (interaction) => {
 
 			collector.on("collect", async (button) => {
 				if (button.user.id !== interaction.user.id) {
-					return bot.functions.error(button, "Вы не можете использовать это!", { messageOptions: { ephemeral: true } });
+					return bot.functions.error(button, "Вы не можете использовать это!");
 				}
 
 				if (button.customId.includes("revoke")) {

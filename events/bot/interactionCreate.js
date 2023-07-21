@@ -39,11 +39,7 @@ module.exports = async (interaction) => {
 				await require(`../../interactions/${interaction.customId.split(":").at(0)}`)(interaction);
 			} catch (error) {
 				Logger.error(interaction.customId, error);
-				bot.functions.error(
-					interaction,
-					"Произошла какая-то внутренняя ошибка! Пожалуйста, свяжитесь с создателем бота.",
-					{ messageOptions: { ephemeral: true } },
-				);
+				bot.functions.error(interaction, "Произошла какая-то внутренняя ошибка! Пожалуйста, свяжитесь с создателем бота.");
 			}
 		}
 	}

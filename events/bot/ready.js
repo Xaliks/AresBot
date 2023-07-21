@@ -6,6 +6,10 @@ const Logger = require("../../system/structures/Logger");
 const Embed = require("../../system/structures/Embed");
 
 module.exports = async (client, isReload = false) => {
+	loadFunctions();
+	loadCommands();
+	reloadInteractions();
+
 	if (!isReload) {
 		Logger.devLog("Ready", "Сохранение базы данных в кеш");
 		await bot.database.$transaction(Object.keys(bot.cache).map((collection) => bot.database[collection].findMany()));
@@ -18,14 +22,10 @@ module.exports = async (client, isReload = false) => {
 
 		loadEvents();
 
-		await bot.player.init(client.user.id);
+		bot.musicManager.init(client, bot.config.lavalinkNodes);
 
 		await update(guild);
 	} else loadEvents();
-
-	loadFunctions();
-	loadCommands();
-	reloadInteractions();
 
 	Logger.log("Bot", `${client.user.username} запущен!`);
 };
@@ -184,21 +184,23 @@ function loadCommands() {
 
 // Загрузка ивентов
 function loadEvents() {
-	bot.removeAllListeners();
-
 	let count = 0;
 	for (const category of readdirSync("./events")) {
 		for (const file of readdirSync(`./events/${category}`)) {
 			const eventName = file.slice(0, -3);
 
 			try {
-				++count;
+				count++;
+
+				if (category === "music") bot.musicManager.removeListener(eventName, require(`../${category}/${file}`));
+				else bot.removeListener(eventName, require(`../${category}/${file}`));
+
 				delete require.cache[require.resolve(`../${category}/${file}`)];
 
-				if (category === "music") bot.player.on(eventName, require(`../${category}/${file}`));
+				if (category === "music") bot.musicManager.on(eventName, require(`../${category}/${file}`));
 				else bot.on(eventName, require(`../${category}/${file}`));
 			} catch (error) {
-				Logger.error(`EVENTS / ${eventName}`, error);
+				Logger.error(`Events / ${eventName}`, error);
 			}
 		}
 	}
