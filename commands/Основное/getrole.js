@@ -13,12 +13,10 @@ module.exports.run = async (interaction) => {
 	if (cache) {
 		const { name } = await bot.functions.updateRole(interaction.member, cache.aresNickname);
 
-		return bot.functions.error(
+		return bot.functions.success(
 			interaction,
 			`Обновил вашу роль на **${name}**! Пожалуйста, обратитесь к администрации, если вы думаете, что она не соответствует привилегии на сервере.`,
-			{
-				command: this,
-			},
+			{ messageOptions: { ephemeral: true } },
 		);
 	}
 
