@@ -1,4 +1,6 @@
 const { escapeMarkdown } = require("discord.js");
+const _ = require("lodash");
+const Paginator = require("../system/structures/Paginator");
 const Embed = require("../system/structures/Embed");
 
 module.exports = async (interaction) => {
@@ -9,27 +11,48 @@ module.exports = async (interaction) => {
 	if (!track) return bot.functions.error(interaction, "Сейчас ничего не играет!");
 
 	if (interactionId === "lyrics") {
-		const lyrics = track.lyrics;
-
+		const lyricsData = track.lyrics;
 		const source = {
 			genius: {
 				name: "Genius",
 				icon: "https://i.xaliks.dev/rTQoD2Jj.png",
 			},
-		}[lyrics.sourceName];
+		}[lyricsData.sourceName];
+		const lyrics = _.chunk(lyricsData.lyrics.split("\n"), 25).map((chunk) => chunk.join("\n"));
 
-		return interaction.reply({
-			ephemeral: true,
-			embeds: [
-				new Embed()
-					.setAuthor({ name: lyrics.artist.name, iconURL: lyrics.artist.imageUrl, url: lyrics.artist.url })
-					.setThumbnail(lyrics.imageUrl)
-					.setTitle(escapeMarkdown(lyrics.title))
-					.setURL(lyrics.url)
-					.setDescription(escapeMarkdown(lyrics.lyrics.slice(0, 4096)))
-					.setFooter({ text: source.name, iconURL: source.icon }),
-			],
+		const embed = new Embed()
+			.setAuthor({ name: lyricsData.artist.name, iconURL: lyricsData.artist.imageUrl, url: lyricsData.artist.url })
+			.setThumbnail(lyricsData.imageUrl)
+			.setTitle(escapeMarkdown(lyricsData.title))
+			.setURL(lyricsData.url)
+			.setDescription(escapeMarkdown(lyrics[0]))
+			.setFooter({ text: source.name, iconURL: source.icon })
+			.setTimestamp(null);
+
+		if (lyrics.length === 1) {
+			return interaction.reply({
+				ephemeral: true,
+				embeds: [embed],
+			});
+		}
+
+		const paginator = new Paginator({
+			sendOptions: { ephemeral: true, embeds: [embed] },
+
+			pageSwitchFunction: async (page) => {
+				embed.setDescription(escapeMarkdown(lyrics.at(page - 1)));
+
+				return { embeds: [embed] };
+			},
+			messageSendFunction: (sendOptions) => interaction.reply(sendOptions),
+			messageEditFunction: (editOptions) => interaction.editReply(editOptions),
+
+			disableButtons: true,
+			totalPages: lyrics.length,
+			restrictToId: interaction.user.id,
 		});
+
+		return paginator.start();
 	}
 
 	if (interaction.guild.members.me.voice.channelId !== interaction.member.voice.channelId) {
