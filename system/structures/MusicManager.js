@@ -1351,8 +1351,7 @@ class Manager extends EventEmitter {
 				},
 				title: lyricsData.title.replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
 				imageUrl: lyricsData.header_image_url,
-				// eslint-disable-next-line quotes
-				lyrics: $('[data-lyrics-container="true"]').first().find("br").replaceWith("\n").end().text().trim(),
+				lyrics: $("[data-lyrics-container=true]").find("br").replaceWith("\n").end().text().trim(),
 			};
 		}
 
