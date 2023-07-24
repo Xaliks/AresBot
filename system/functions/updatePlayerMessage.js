@@ -14,22 +14,23 @@ module.exports = (player, track) => {
 			name: "Длительность",
 			value: `\`[${bot.functions.humanizeTime(track.info.position)} / ${
 				track.info.isStream ? "Эфир" : bot.functions.humanizeTime(track.info.length)
-			} ]\``,
+			}]\``,
 			inline: false,
 		})
-		.setFooter({ iconURL: track.requestedBy.displayAvatarURL(), text: `Запросил: ${track.requestedBy.username}` });
+		.setFooter({ iconURL: track.requestedBy.displayAvatarURL(), text: `Запросил: ${track.requestedBy.username}` })
+		.setTimestamp(null);
 
-	if (nextTracks.size) {
-		const tracks = nextTracks(3).map(({ info, requestedBy }, index) => {
+	if (nextTracks.length) {
+		const tracks = nextTracks.slice(0, 3).map(({ info, requestedBy }, index) => {
 			return `${index + 1}. [\`${info.title}\`](<${info.uri}>) [${
 				info.isStream ? "Эфир" : bot.functions.humanizeTime(info.length, false)
 			}] - ${requestedBy}`;
 		});
 
-		if (nextTracks.size > 3) {
+		if (nextTracks.length > 3) {
 			tracks.push(
-				`И ещё **${nextTracks.size - 3}** ${bot.functions.plural(
-					nextTracks.size - 3,
+				`И ещё **${nextTracks.length - 3}** ${bot.functions.plural(
+					nextTracks.length - 3,
 					["трек", "трека", "треков"],
 					false,
 				)}`,

@@ -1,14 +1,15 @@
 const { escapeMarkdown } = require("discord.js");
 const Embed = require("../system/structures/Embed");
 
-module.exports = (interaction) => {
+module.exports = async (interaction) => {
 	const [, interactionId] = interaction.customId.split(":");
 
 	const player = bot.musicManager.players.get(interaction.guild.id);
-	if (!player) return bot.functions.error(interaction, "Сейчас ничего не играет!");
+	const track = player?.queue.currentTrack;
+	if (!track) return bot.functions.error(interaction, "Сейчас ничего не играет!");
 
 	if (interactionId === "lyrics") {
-		const lyrics = player.queue.currentTrack.lyrics;
+		const lyrics = track.lyrics;
 
 		const source = {
 			genius: {
@@ -33,5 +34,13 @@ module.exports = (interaction) => {
 
 	if (interaction.guild.members.me.voice.channelId !== interaction.member.voice.channelId) {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале с ботом!");
+	}
+
+	if (interactionId === "pause") {
+		await player.pauseTrack();
+
+		player.emit("update", track);
+
+		return interaction.deferUpdate();
 	}
 };

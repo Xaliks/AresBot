@@ -74,7 +74,6 @@ const TrackDefaultOptions = {
 	},
 	lyrics: null,
 	requestedBy: null,
-	requestedTimestamp: null,
 };
 
 function wait(ms) {
@@ -336,7 +335,6 @@ class Player extends EventEmitter {
 		if (playable.addToQueue ?? true) {
 			track = this.queue.add({
 				...track,
-				requestedTimestamp: Date.now(),
 				requestedBy: playable.requestedBy,
 			});
 		}
@@ -366,23 +364,9 @@ class Player extends EventEmitter {
 	}
 
 	/**
-	 * Stop the currently playing track
+	 * Pause/Play the currently playing track
 	 */
-	async stopTrack() {
-		this.position = 0;
-		await this.node.rest.updatePlayer({
-			guildId: this.guildId,
-			playerOptions: { encodedTrack: null },
-		});
-
-		return this;
-	}
-
-	/**
-	 * Pause or unpause the currently playing track
-	 * @param paused Boolean value to specify whether to pause or unpause the current bot user
-	 */
-	async setPaused(paused = true) {
+	async pauseTrack(paused = !this.paused) {
 		this.paused = paused;
 		await this.node.rest.updatePlayer({
 			guildId: this.guildId,
@@ -553,7 +537,7 @@ class Player extends EventEmitter {
 				this.playing = false;
 				this.emit("end", this.queue.currentTrack);
 				if (this.queue.size > this.queue.position) {
-					this.playTrack({ track: this.queue.nextTracks(1)[0], addToQueue: false });
+					this.playTrack({ track: this.queue.nextTracks[0], addToQueue: false });
 				} else this.emit("queueEnd", this.queue);
 				break;
 			case "TrackStuckEvent":
@@ -589,6 +573,10 @@ class Queue extends Array {
 		return this.get(this.position);
 	}
 
+	get nextTracks() {
+		return this.slice(this.position);
+	}
+
 	add(track) {
 		const mergedTrack = _.merge({}, TrackDefaultOptions, track);
 
@@ -613,10 +601,6 @@ class Queue extends Array {
 
 	get size() {
 		return this.length;
-	}
-
-	nextTracks() {
-		return this.slice(this.position);
 	}
 }
 
