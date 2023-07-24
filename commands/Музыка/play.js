@@ -1,7 +1,6 @@
 const { SlashCommandBuilder, SlashCommandStringOption } = require("discord.js");
 const { LoadType } = require("../../system/structures/MusicManager");
-
-const availableSearchServices = ["ytsearch"];
+const _ = require("lodash");
 
 module.exports.run = async (interaction) => {
 	await interaction.deferReply();
@@ -29,44 +28,47 @@ module.exports.run = async (interaction) => {
 		return bot.functions.error(interaction, "Сейчас нет доступных сервисов для проигрывания музыки!", { command: this });
 	}
 
-	// eslint-disable-next-line prefer-const
-	let [searchService, ...search] = query.split(":");
-	if (!search?.length || !availableSearchServices.includes(searchService)) {
-		search.unshift(searchService);
-		searchService = "ytsearch";
-	}
-
-	const result = await node.rest.resolve(`${searchService}:${search.join(":")}`);
-	if (!result?.data.length) {
+	const result = await node.rest.searchTrack(query);
+	if (result.loadType === LoadType.EMPTY) {
 		return bot.functions.error(interaction, "По вашему запросу ничего не найдено!", { command: this });
 	}
 
-	if (result.loadType === LoadType.SEARCH) {
-		const player = await bot.musicManager.joinVoiceChannel({
-			guildId: interaction.guildId,
-			shardId: interaction.guild.shardId,
-			channelId: interaction.member.voice.channelId,
-			deaf: true,
-			mute: false,
+	if (result.loadType === LoadType.ERROR) {
+		return bot.functions.error(interaction, `Произошла ошибка при поиске трека!\n> ${result.data.message}`, {
+			command: this,
 		});
+	}
 
-		const [track] = result.data;
+	const player = await bot.musicManager.joinVoiceChannel({
+		guildId: interaction.guildId,
+		shardId: interaction.guild.shardId,
+		channelId: interaction.member.voice.channelId,
+		deaf: true,
+		mute: false,
+	});
 
-		player.playTrack({
-			track,
-			options: { filters: { volume: 0.2 } },
-			requestedBy: interaction.user,
-			textChannel: interaction.channel,
-		});
+	let track;
 
-		return bot.functions.success(
+	if ([LoadType.SEARCH, LoadType.TRACK].includes(result.loadType)) {
+		track = _.isArray(result.data) ? result.data[0] : result.data;
+
+		bot.functions.success(
 			interaction,
 			`Трек [\`${track.info.title}\`](<${track.info.uri}>) **[${bot.functions.humanizeTime(
 				track.info.length,
 				false,
 			)}]** был добавлен в очередь!`,
 		);
+	} else {
+		return bot.functions.error(interaction, "Плейлисты пока не поддерживаются :(");
 	}
+
+	return player.playTrack({
+		track,
+		options: { filters: { volume: 0.2 } },
+		requestedBy: interaction.user,
+		textChannel: interaction.channel,
+	});
 };
 
 module.exports.command = new SlashCommandBuilder()

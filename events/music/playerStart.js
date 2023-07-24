@@ -1,47 +1,7 @@
-const Embed = require("../../system/structures/Embed");
-
 module.exports = async (player, track) => {
-	const nextTracks = player.queue.nextTracks;
+	if (!player.textChannel) return;
 
-	const embed = new Embed()
-		.setAuthor({ name: track.info.author })
-		.setTitle(track.info.title)
-		.setURL(track.info.uri)
-		.setThumbnail(track.info.artworkUrl || null)
-		.addFields(
-			{
-				name: "Длительность",
-				value: `\`[${bot.functions.humanizeTime(track.info.position)} / ${
-					track.info.isStream ? "Эфир" : bot.functions.humanizeTime(track.info.length)
-				} ]\``,
-				inline: true,
-			},
-			{
-				name: "Громкость",
-				value: `${player.volume}%`,
-				inline: true,
-			},
-		)
-		.setFooter({ iconURL: track.requestedBy.displayAvatarURL(), text: `Запросил: ${track.requestedBy.username}` });
+	const { embed, components } = bot.functions.updatePlayerMessage(player, track);
 
-	if (nextTracks.size) {
-		embed.addFields({
-			name: "Следующие треки",
-			value: `${nextTracks(3)
-				.map(({ info, requestedBy }, index) => {
-					return `${index + 1}. [\`${info.title}\`](<${info.uri}>) [${
-						info.isStream ? "Эфир" : bot.functions.humanizeTime(info.length, false)
-					}] - ${requestedBy}`;
-				})
-				.join("\n")}
-${
-	nextTracks.size > 3
-		? `И еще **${nextTracks.size - 3}** ${bot.functions.plural(nextTracks.size - 3, ["трек", "трека", "треков"], false)}`
-		: ""
-}`,
-			inline: false,
-		});
-	}
-
-	player.playerMessage = await player.textChannel.send({ embeds: [embed] }).catch(() => null);
+	player.playerMessage = await player.textChannel.send({ embeds: [embed], components }).catch(() => null);
 };

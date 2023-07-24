@@ -39,6 +39,7 @@ module.exports = async (voiceState, switched = false) => {
 								.setFields()
 								.setDescription("Меня выгнали из канала. Воспроизведение окончено."),
 						],
+						components: [],
 					})
 					.catch(_.noop);
 

@@ -2,6 +2,7 @@
 
 const { EventEmitter, once } = require("node:events");
 const { Collection } = require("discord.js");
+const cheerio = require("cheerio");
 const ws = require("ws");
 const _ = require("lodash");
 
@@ -61,17 +62,17 @@ const TrackDefaultOptions = {
 	info: {
 		identifier: null,
 		isSeekable: false,
-		author: null,
+		artists: [],
 		length: 0,
 		isStream: false,
 		position: 0,
 		title: null,
 		uri: null,
-		preview: null,
+		artworkUrl: null,
 		isrc: null,
 		sourceName: null,
 	},
-	pluginInfo: {},
+	lyrics: null,
 	requestedBy: null,
 	requestedTimestamp: null,
 };
@@ -81,6 +82,8 @@ function wait(ms) {
 		setTimeout(resolve, ms);
 	});
 }
+
+const SPOTIFY_TRACK_REGEX = /(spotify:track:|(?:https?:\/\/)?(?:www\.)?open\.spotify\.com\/track\/)(?<id>[a-zA-Z0-9]{22})/;
 
 class Connection extends EventEmitter {
 	/**
@@ -316,8 +319,9 @@ class Player extends EventEmitter {
 	 * @param playable.options Options for playing this track
 	 */
 	async playTrack(playable) {
+		let track = playable.track;
 		const playerOptions = {
-			encodedTrack: playable.track.encoded,
+			encodedTrack: track.encoded,
 		};
 
 		if (playable.options) {
@@ -330,8 +334,8 @@ class Player extends EventEmitter {
 		}
 
 		if (playable.addToQueue ?? true) {
-			this.queue.add({
-				...playable.track,
+			track = this.queue.add({
+				...track,
 				requestedTimestamp: Date.now(),
 				requestedBy: playable.requestedBy,
 			});
@@ -340,6 +344,12 @@ class Player extends EventEmitter {
 		if (playable.textChannel) this.textChannel = playable.textChannel;
 
 		if (!this.playing) {
+			if (track.info.sourceName !== "youtube" && (playable.fetchLyrics ?? true)) {
+				this.node.manager
+					.fetchLyrics(track.info.artists.join(" & "), track.info.title)
+					.then((lyrics) => (track.lyrics = lyrics));
+			}
+
 			if (playerOptions.paused) this.paused = playerOptions.paused;
 			if (playerOptions.position) this.position = playerOptions.position;
 			if (playerOptions.volume) this.volume = playerOptions.volume;
@@ -534,7 +544,6 @@ class Player extends EventEmitter {
 	 */
 	onPlayerEvent(json) {
 		if (json.type === "TrackStartEvent") ++this.queue.position;
-		if (json.track) this.queue.currentTrack = _.merge(this.queue.currentTrack, json.track);
 
 		switch (json.type) {
 			case "TrackStartEvent":
@@ -580,12 +589,12 @@ class Queue extends Array {
 		return this.get(this.position);
 	}
 
-	set currentTrack(value) {
-		return this.set(this.position, value);
-	}
-
 	add(track) {
-		this.push(_.merge({}, TrackDefaultOptions, track));
+		const mergedTrack = _.merge({}, TrackDefaultOptions, track);
+
+		this.push(mergedTrack);
+
+		return mergedTrack;
 	}
 
 	remove(num) {
@@ -631,17 +640,98 @@ class Rest {
 		return this.node.sessionId;
 	}
 
+	async searchTrack(query) {
+		if (SPOTIFY_TRACK_REGEX.test(query)) {
+			const trackId = query.match(SPOTIFY_TRACK_REGEX).groups.id;
+			const spotifyTrack = await this.node.manager.fetchSpotify(`/tracks/${trackId}`);
+
+			if (spotifyTrack.error) return { loadType: LoadType.EMPTY, data: null };
+
+			return this.resolveSpotifyTrack(spotifyTrack);
+		}
+
+		const firstTryLoad = await this.resolve(query);
+		if (firstTryLoad.loadType !== LoadType.EMPTY) return firstTryLoad;
+
+		const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track&limit=1`);
+		if (spotifySongs.tracks?.total) return this.resolveSpotifyTrack(spotifySongs.tracks.items[0]);
+
+		return this.resolve(`ytsearch:${query}`);
+	}
+
+	async resolveSpotifyTrack(track) {
+		const youtubeVideos = await this.resolve(
+			`ytsearch:${track.artists.map((artist) => artist.name).join(", ")} - ${track.name}`,
+		);
+		if (youtubeVideos.loadType !== LoadType.SEARCH) {
+			return {
+				loadType: LoadType.ERROR,
+				data: { message: "Could not find the track.", severity: "common", cause: "" },
+			};
+		}
+
+		const closestTrack =
+			youtubeVideos.data.find(({ info }) => {
+				return (
+					// Find by author name
+					track.artists.some(({ name }) => [name, `${name} - Topic`].includes(info.artists[0])) ||
+					// Find by track length
+					(info.duration >= track.duration_ms - 2_000 && info.duration <= track.duration_ms + 2_000)
+				);
+			}) || youtubeVideos.data[0];
+
+		return {
+			loadType: LoadType.TRACK,
+			data: {
+				encoded: closestTrack.encoded,
+				info: {
+					identifier: track.id,
+					isSeekable: true,
+					artists: track.artists.map((artist) => artist.name),
+					length: closestTrack.info.length,
+					isStream: false,
+					position: 0,
+					title: track.name,
+					uri: track.external_urls.spotify,
+					artworkUrl: track.album.images[0].url,
+					isrc: track.external_ids.isrc,
+					sourceName: "spotify",
+				},
+			},
+		};
+	}
+
 	/**
 	 * Resolve a track
 	 * @param identifier Track ID
 	 * @returns A promise that resolves to a Lavalink response
 	 */
-	resolve(identifier) {
-		const options = {
+	async resolve(identifier) {
+		const data = await this.fetch({
 			endpoint: "/loadtracks",
 			options: { params: { identifier } },
-		};
-		return this.fetch(options);
+		});
+
+		if (data.loadType === LoadType.SEARCH) {
+			data.data = data.data.map((track) => {
+				track.info.artists = [track.info.author];
+				delete track.info.author;
+
+				return track;
+			});
+		} else if (data.loadType === LoadType.PLAYLIST) {
+			data.data.tracks = data.data.tracks.map((track) => {
+				track.info.artists = [track.info.author];
+				delete track.info.author;
+
+				return track;
+			});
+		} else if (data.loadType === LoadType.TRACK) {
+			data.data.info.artists = [data.data.info.author];
+			delete data.data.author;
+		}
+
+		return data;
 	}
 
 	/**
@@ -650,11 +740,10 @@ class Rest {
 	 * @returns Promise that resolves to a track
 	 */
 	decode(track) {
-		const options = {
+		return this.fetch({
 			endpoint: "/decodetrack",
 			options: { params: { track } },
-		};
-		return this.fetch(options);
+		});
 	}
 
 	/**
@@ -662,11 +751,12 @@ class Rest {
 	 * @returns Promise that resolves to an array of Lavalink players
 	 */
 	async getPlayers() {
-		const options = {
-			endpoint: `/sessions/${this.sessionId}/players`,
-			options: {},
-		};
-		return (await this.fetch(options)) ?? [];
+		return (
+			(await this.fetch({
+				endpoint: `/sessions/${this.sessionId}/players`,
+				options: {},
+			})) ?? []
+		);
 	}
 
 	/**
@@ -674,11 +764,10 @@ class Rest {
 	 * @returns Promise that resolves to an array of Lavalink players
 	 */
 	getPlayer(guildId) {
-		const options = {
+		return this.fetch({
 			endpoint: `/sessions/${this.sessionId}/players/${guildId}`,
 			options: {},
-		};
-		return this.fetch(options);
+		});
 	}
 
 	/**
@@ -687,7 +776,7 @@ class Rest {
 	 * @returns Promise that resolves to a Lavalink player
 	 */
 	updatePlayer(data) {
-		const options = {
+		return this.fetch({
 			endpoint: `/sessions/${this.sessionId}/players/${data.guildId}`,
 			options: {
 				method: "PATCH",
@@ -695,8 +784,7 @@ class Rest {
 				headers: { "Content-Type": "application/json" },
 				body: data.playerOptions,
 			},
-		};
-		return this.fetch(options);
+		});
 	}
 
 	/**
@@ -1098,6 +1186,7 @@ class Manager extends EventEmitter {
 		this.nodes = new Collection();
 		this.connections = new Map();
 		this.id = null;
+		this.spotifyAccessTokenExpiredTimestamp = 0;
 	}
 
 	init(client, nodes) {
@@ -1233,6 +1322,73 @@ class Manager extends EventEmitter {
 		return player;
 	}
 
+	async fetchLyrics(author, title) {
+		const searchData = await fetch(`https://api.genius.com/search?q=${encodeURIComponent(`${title} by ${author}`)}`, {
+			headers: { Authorization: `Bearer ${process.env.GeniusAccessToken}` },
+		}).then((data) => data.json());
+		const lyricsData = searchData.response?.hits.filter(
+			(hit) =>
+				hit?.result.url.endsWith("-lyrics") &&
+				hit.result.full_title
+					.replace(/[\u200B-\u200D\uFEFF]/g, "")
+					.toLowerCase()
+					.trim()
+					.includes(title.replace(/[\u200B-\u200D\uFEFF]/g, "").toLowerCase()),
+		)[0]?.result;
+
+		if (lyricsData) {
+			const $ = await fetch(lyricsData.url)
+				.then((data) => data.text())
+				.then(cheerio.load);
+
+			return {
+				sourceName: "genius",
+				url: lyricsData.url,
+				artist: {
+					name: lyricsData.primary_artist.name,
+					url: lyricsData.primary_artist.url,
+					imageUrl: lyricsData.primary_artist.image_url,
+				},
+				title: lyricsData.title.replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
+				imageUrl: lyricsData.header_image_url,
+				// eslint-disable-next-line quotes
+				lyrics: $('[data-lyrics-container="true"]').first().find("br").replaceWith("\n").end().text().trim(),
+			};
+		}
+
+		return null;
+	}
+
+	async fetchSpotify(endpoint, fetchOptions = {}) {
+		if (this.spotifyAccessTokenExpiredTimestamp < Date.now()) {
+			const { expires_in, access_token } = await fetch("https://accounts.spotify.com/api/token", {
+				method: "POST",
+				body: new URLSearchParams({
+					grant_type: "client_credentials",
+					client_id: process.env.SpotifyClientId,
+					client_secret: process.env.SpotifyClientSecret,
+				}),
+			}).then((data) => data.json());
+
+			this.spotifyAccessTokenExpiredTimestamp = Date.now() + expires_in * 1_000;
+			process.env.SpotifyAccessToken = access_token;
+		}
+
+		return fetch(
+			`https://api.spotify.com/v1${endpoint}`,
+			_.merge(
+				{},
+				{
+					headers: {
+						Authorization: `Bearer ${process.env.SpotifyAccessToken}`,
+						"Accept-Language": "ru;q=1, en;q=0.9, *;q=0.8",
+					},
+				},
+				fetchOptions,
+			),
+		).then((data) => data.json());
+	}
+
 	/**
 	 * Cleans the disconnected lavalink node
 	 * @param node The node to clean
@@ -1252,7 +1408,6 @@ module.exports = {
 	OpCode,
 	LoadType,
 	Connection,
-	LoadType,
 	Node,
 	Player,
 	Rest,
