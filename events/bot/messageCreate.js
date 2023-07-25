@@ -32,10 +32,15 @@ module.exports = async (message) => {
 			} else await message.channel.send({ content: `\`\`\`bash\n${error}\`\`\`` });
 		}
 	}
+	if (message.author.id === "700242512660398134" && message.content === "RELOAD") {
+		bot.emit("ready", bot, true);
+
+		message.react("✅");
+	}
 };
 
 function replaceSecrets(text) {
-	["BotToken", "MongoDB", "DTFApiKey"].forEach((secret) => {
+	["BotToken", "MongoDB", "DTFApiKey", "GeniusAccessToken", "SpotifyClientId", "SpotifyClientSecret"].forEach((secret) => {
 		text = text.replaceAll(process.env[secret], secret);
 	});
 
