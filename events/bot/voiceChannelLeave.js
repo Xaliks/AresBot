@@ -32,24 +32,15 @@ module.exports = async (voiceState, switched = false) => {
 		if (voiceState.id === bot.user.id) {
 			const player = bot.musicManager.players.get(voiceState.guild.id);
 			if (player) {
-				player.playerMessage
-					?.edit({
-						embeds: [
-							new Embed(player.playerMessage.embeds[0].data)
-								.setFields()
-								.setDescription("Меня выгнали из канала. Воспроизведение окончено."),
-						],
-						components: [],
-					})
-					.catch(_.noop);
+				player.playerMessage?.delete().catch(_.noop);
 
 				player.textChannel
 					?.send({
-						embeds: [new Embed().setErrorTitle().setDescription("Меня выгнали из канала. Воспроизведение остановлено.")],
+						embeds: [new Embed().setErrorTitle().setDescription("Меня выгнали из канала. Плеер остановлен.")],
 					})
 					.catch(_.noop);
 
-				player.destroyPlayer(false);
+				player.destroyPlayer();
 			}
 		}
 	}

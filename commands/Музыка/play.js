@@ -43,6 +43,7 @@ module.exports.run = async (interaction) => {
 		guildId: interaction.guildId,
 		shardId: interaction.guild.shardId,
 		channelId: interaction.member.voice.channelId,
+		node,
 		deaf: true,
 		mute: false,
 	});
@@ -65,9 +66,10 @@ module.exports.run = async (interaction) => {
 
 	return player.playTrack({
 		track,
-		options: { filters: { volume: 0.2 } },
-		requestedBy: interaction.user,
+		queuePosition: 1,
+		filters: { volume: 0.3 },
 		textChannel: interaction.channel,
+		requestedBy: interaction.user,
 	});
 };
 

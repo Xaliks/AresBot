@@ -55,6 +55,59 @@ module.exports = async (interaction) => {
 		return paginator.start();
 	}
 
+	if (interactionId === "queue") {
+		const queue = _.chunk(player.queue, 10);
+
+		const embed = new Embed()
+			.setThumbnail(interaction.guild.iconURL({ size: 4096 }))
+			.setTitle(`Очередь треков ${escapeMarkdown(interaction.guild.name)}`)
+			.setDescription(
+				queue[0]
+					.map(({ info, requestedBy }, index) => {
+						let text = `[\`${info.title.replace(/\`/g, "")}\`](<${info.uri}>) [${
+							info.isStream ? "Эфир" : bot.functions.humanizeTime(info.length, false)
+						}] — ${requestedBy}`;
+						if (index + 1 === player.queue.position) text = `<:trackPlay:1132326577934438572> **${text}**`;
+						else text = `${index + 1}. ${text}`;
+
+						return text;
+					})
+					.join("\n"),
+			)
+			.setFooter({
+				text: `Всего ${player.queue.size} треков длительностью ${bot.functions.humanizeTime(
+					player.queue.filter((track) => !track.info.isStream).reduce((length, { info }) => length + info.length, 0),
+					false,
+				)}`,
+			})
+			.setTimestamp(null);
+
+		if (queue.length === 1) {
+			return interaction.reply({
+				ephemeral: true,
+				embeds: [embed],
+			});
+		}
+
+		const paginator = new Paginator({
+			sendOptions: { ephemeral: true, embeds: [embed] },
+
+			pageSwitchFunction: async (page) => {
+				embed.setDescription(escapeMarkdown(queue.at(page - 1)));
+
+				return { embeds: [embed] };
+			},
+			messageSendFunction: (sendOptions) => interaction.reply(sendOptions),
+			messageEditFunction: (editOptions) => interaction.editReply(editOptions),
+
+			disableButtons: true,
+			totalPages: queue.length,
+			restrictToId: interaction.user.id,
+		});
+
+		return paginator.start();
+	}
+
 	if (interaction.guild.members.me.voice.channelId !== interaction.member.voice.channelId) {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале с ботом!");
 	}
@@ -63,6 +116,76 @@ module.exports = async (interaction) => {
 		await player.pauseTrack();
 
 		player.emit("update", track);
+
+		return interaction.deferUpdate();
+	}
+
+	if (["previous", "next"].includes(interactionId)) {
+		await player.playerMessage.delete().catch(_.noop);
+
+		const playTrackOptions = {
+			addToQueue: false,
+			force: true,
+			fetchLyrics: false,
+		};
+
+		if (interactionId === "previous") {
+			[playTrackOptions.track] = player.queue.previousTracks;
+			playTrackOptions.queuePosition = player.queue.position - 1;
+		}
+		if (interactionId === "next") {
+			[playTrackOptions.track] = player.queue.nextTracks;
+			playTrackOptions.queuePosition = player.queue.position + 1;
+		}
+
+		await player.playTrack(playTrackOptions);
+
+		return interaction.deferUpdate();
+	}
+
+	if (interactionId === "stop") {
+		player.playerMessage.delete();
+		player.textChannel.send({
+			embeds: [
+				new Embed().setSuccessTitle().setDescription(`Воспроизведение остановлено участником ${interaction.user}.`),
+			],
+		});
+
+		player.destroyPlayer();
+
+		return interaction.deferUpdate();
+	}
+
+	if (interactionId === "volumeDown") {
+		const levels = {
+			25: 0,
+			50: 25,
+			75: 50,
+			100: 75,
+			125: 100,
+			150: 125,
+			200: 150,
+			250: 200,
+		};
+
+		await player.setVolume(levels[player.volume]);
+
+		return interaction.deferUpdate();
+	}
+
+	if (interactionId === "volumeUp") {
+		const levels = {
+			0: 25,
+			25: 50,
+			50: 75,
+			75: 100,
+			100: 125,
+			125: 150,
+			150: 200,
+			200: 250,
+		};
+
+		await player.setVolume(levels[player.volume]);
 
 		return interaction.deferUpdate();
 	}

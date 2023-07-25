@@ -10,21 +10,28 @@ module.exports = (player, track) => {
 		.setTitle(escapeMarkdown(track.info.title))
 		.setURL(track.info.uri)
 		.setThumbnail(track.info.artworkUrl || null)
-		.addFields({
-			name: "Длительность",
-			value: `\`[${bot.functions.humanizeTime(track.info.position)} / ${
-				track.info.isStream ? "Эфир" : bot.functions.humanizeTime(track.info.length)
-			}]\``,
-			inline: false,
-		})
+		.addFields(
+			{
+				name: "Длительность",
+				value: `\`[${bot.functions.humanizeTime(track.info.position)} / ${
+					track.info.isStream ? "Эфир" : bot.functions.humanizeTime(track.info.length)
+				}]\``,
+				inline: true,
+			},
+			{
+				name: "Громкость",
+				value: `${player.volume}%`,
+				inline: true,
+			},
+		)
 		.setFooter({ iconURL: track.requestedBy.displayAvatarURL(), text: `Запросил: ${track.requestedBy.username}` })
 		.setTimestamp(null);
 
 	if (nextTracks.length) {
 		const tracks = nextTracks.slice(0, 3).map(({ info, requestedBy }, index) => {
-			return `${index + 1}. [\`${info.title}\`](<${info.uri}>) [${
+			return `${index + player.queue.size}. [\`${info.title}\`](<${info.uri}>) [${
 				info.isStream ? "Эфир" : bot.functions.humanizeTime(info.length, false)
-			}] - ${requestedBy}`;
+			}] — ${requestedBy}`;
 		});
 
 		if (nextTracks.length > 3) {

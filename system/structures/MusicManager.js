@@ -37,6 +37,12 @@ const LoadType = {
 	ERROR: "error",
 };
 
+const TrackEndReason = {
+	FINISHED: "finished",
+	REPLACED: "replaced",
+	LOAD_FAILED: "loadFailed",
+};
+
 const ManagerDefaultOptions = {
 	resume: false,
 	resumeTimeout: 30,
@@ -311,52 +317,48 @@ class Player extends EventEmitter {
 
 	/**
 	 * Play a new track
-	 * @param playable.track Encoded track
-	 * @param playable.addToQueue
-	 * @param playable.requestedBy Discord user
-	 * @param playable.textChannel Discord channel
-	 * @param playable.options Options for playing this track
 	 */
-	async playTrack(playable) {
-		let track = playable.track;
-		const playerOptions = {
-			encodedTrack: track.encoded,
-		};
+	async playTrack({
+		track,
+		addToQueue = true,
+		queuePosition,
+		paused = this.paused,
+		position = 0,
+		endTime,
+		volume = this.volume,
+		filters = {},
+		textChannel,
+		requestedBy,
+		force = false,
+		fetchLyrics,
+	} = {}) {
+		this.paused = paused;
+		this.position = position;
+		this.volume = volume;
+		this.filters = { ...this.filters, ...filters };
 
-		if (playable.options) {
-			const { pause, startTime, endTime, volume, filters } = playable.options;
-			if (pause) playerOptions.paused = pause;
-			if (startTime) playerOptions.position = startTime;
-			if (endTime) playerOptions.endTime = endTime;
-			if (volume) playerOptions.volume = volume;
-			if (filters) playerOptions.filters = filters;
+		track = _.merge({}, TrackDefaultOptions, track, { requestedBy });
+		if (addToQueue) this.queue.add(track);
+		if (queuePosition) this.queue.position = queuePosition;
+		if (textChannel) this.textChannel = textChannel;
+		if ((fetchLyrics ?? !track.lyrics) && track.info.sourceName !== "youtube") {
+			this.node.manager
+				.fetchLyrics(track.info.artists.join(" & "), track.info.title)
+				.then((lyrics) => (track.lyrics = lyrics));
 		}
 
-		if (playable.addToQueue ?? true) {
-			track = this.queue.add({
-				...track,
-				requestedBy: playable.requestedBy,
-			});
-		}
-
-		if (playable.textChannel) this.textChannel = playable.textChannel;
-
-		if (!this.playing) {
-			if (track.info.sourceName !== "youtube" && (playable.fetchLyrics ?? true)) {
-				this.node.manager
-					.fetchLyrics(track.info.artists.join(" & "), track.info.title)
-					.then((lyrics) => (track.lyrics = lyrics));
-			}
-
-			if (playerOptions.paused) this.paused = playerOptions.paused;
-			if (playerOptions.position) this.position = playerOptions.position;
-			if (playerOptions.volume) this.volume = playerOptions.volume;
-			if (playerOptions.filters) this.filters = { ...this.filters, ...playerOptions.filters };
-
+		if (force || !this.playing) {
 			await this.node.rest.updatePlayer({
 				guildId: this.guildId,
-				noReplace: playable.options?.noReplace ?? false,
-				playerOptions,
+				noReplace: false,
+				playerOptions: {
+					encodedTrack: track.encoded,
+					paused,
+					position,
+					endTime: endTime || track.info.length,
+					volume,
+					filters,
+				},
 			});
 		}
 
@@ -395,9 +397,8 @@ class Player extends EventEmitter {
 	 * @param options.volume Target volume 0-1000
 	 * @param options.filterVolume Target filter volume 0.0-0.5
 	 */
-	async setVolume({ volume, filterVolume }) {
-		if (typeof volume === "number") this.volume = volume;
-		if (typeof filterVolume === "number") this.filters.volume = filterVolume;
+	async setVolume(volume) {
+		this.volume = volume;
 
 		await this.node.rest.updatePlayer({
 			guildId: this.guildId,
@@ -473,8 +474,8 @@ class Player extends EventEmitter {
 	 * Destroys the player in remote lavalink side
 	 */
 	async destroyPlayer(disconnect = true) {
-		this.node.players.delete(this.guildId);
 		this.clean();
+		this.node.players.delete(this.guildId);
 
 		if (disconnect) this.connection.disconnect();
 		await this.node.rest.destroyPlayer(this.guildId);
@@ -515,7 +516,7 @@ class Player extends EventEmitter {
 		this.position = position;
 		this.ping = ping;
 
-		if (position) {
+		if (position && this.queue.currentTrack.info.position !== position) {
 			this.queue.currentTrack.info.position = position;
 
 			this.emit("update", this.queue.currentTrack);
@@ -527,24 +528,22 @@ class Player extends EventEmitter {
 	 * @param json JSON data from Lavalink
 	 */
 	onPlayerEvent(json) {
-		if (json.type === "TrackStartEvent") ++this.queue.position;
-
 		switch (json.type) {
 			case "TrackStartEvent":
-				this.emit("start", this.queue.currentTrack);
+				this.queue.currentTrack.info.position = json.track.info.position;
+
+				this.emit("start", _.clone(this.queue.currentTrack));
 				break;
 			case "TrackEndEvent":
 				this.playing = false;
-				this.emit("end", this.queue.currentTrack);
-				if (this.queue.size > this.queue.position) {
-					this.playTrack({ track: this.queue.nextTracks[0], addToQueue: false });
-				} else this.emit("queueEnd", this.queue);
+
+				this.emit("end", _.clone(this.queue.currentTrack), json.reason);
 				break;
 			case "TrackStuckEvent":
-				this.emit("stuck", this.queue.currentTrack);
+				this.emit("stuck", _.clone(this.queue.currentTrack));
 				break;
 			case "TrackExceptionEvent":
-				this.emit("exception", this.queue.currentTrack, json.exception);
+				this.emit("exception", _.clone(this.queue.currentTrack), json.exception);
 				break;
 			case "WebSocketClosedEvent":
 				if (!this.connection.reconnecting) {
@@ -575,6 +574,10 @@ class Queue extends Array {
 
 	get nextTracks() {
 		return this.slice(this.position);
+	}
+
+	get previousTracks() {
+		return this.slice(0, this.position - 1).reverse();
 	}
 
 	add(track) {
@@ -775,12 +778,11 @@ class Rest {
 	 * Deletes a Lavalink player
 	 * @param guildId guildId where this player is
 	 */
-	async destroyPlayer(guildId) {
-		const options = {
+	destroyPlayer(guildId) {
+		return this.fetch({
 			endpoint: `/sessions/${this.sessionId}/players/${guildId}`,
 			options: { method: "DELETE" },
-		};
-		await this.fetch(options);
+		});
 	}
 
 	/**
@@ -790,15 +792,14 @@ class Rest {
 	 * @returns Promise that resolves to a Lavalink player
 	 */
 	updateSession(resuming, timeout) {
-		const options = {
+		return this.fetch({
 			endpoint: `/sessions/${this.sessionId}`,
 			options: {
 				method: "PATCH",
 				headers: { "Content-Type": "application/json" },
 				body: { resuming, timeout },
 			},
-		};
-		return this.fetch(options);
+		});
 	}
 
 	/**
@@ -806,11 +807,10 @@ class Rest {
 	 * @returns Promise that resolves to a node stats response
 	 */
 	stats() {
-		const options = {
+		return this.fetch({
 			endpoint: "/stats",
 			options: {},
-		};
-		return this.fetch(options);
+		});
 	}
 
 	/**
@@ -818,40 +818,37 @@ class Rest {
 	 * @returns Promise that resolves to a routeplanner response
 	 */
 	getRoutePlannerStatus() {
-		const options = {
+		return this.fetch({
 			endpoint: "/routeplanner/status",
 			options: {},
-		};
-		return this.fetch(options);
+		});
 	}
 
 	/**
 	 * Release blacklisted IP address into pool of IPs
 	 * @param address IP address
 	 */
-	async unmarkFailedAddress(address) {
-		const options = {
+	unmarkFailedAddress(address) {
+		return this.fetch({
 			endpoint: "/routeplanner/free/address",
 			options: {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: { address },
 			},
-		};
-		await this.fetch(options);
+		});
 	}
 
 	/**
 	 * Get Lavalink info
 	 */
 	getLavalinkInfo() {
-		const options = {
+		return this.fetch({
 			endpoint: "/info",
 			options: {
 				headers: { "Content-Type": "application/json" },
 			},
-		};
-		return this.fetch(options);
+		});
 	}
 
 	/**
@@ -1237,7 +1234,9 @@ class Manager extends EventEmitter {
 	addNode(options) {
 		const node = new Node(this, options);
 		node.connect();
+
 		this.nodes.set(node.name, node);
+		return node;
 	}
 
 	/**
@@ -1250,6 +1249,7 @@ class Manager extends EventEmitter {
 		if (!node) return false;
 
 		node.disconnect(1_000, reason);
+		return node;
 	}
 
 	/**
@@ -1257,6 +1257,7 @@ class Manager extends EventEmitter {
 	 * @param options.guildId GuildId in which the ChannelId of the voice channel is located
 	 * @param options.shardId ShardId to track where this should send on sharded websockets, put 0 if you are unsharded
 	 * @param options.channelId ChannelId of the voice channel you want to connect to
+	 * @param options.node Node to connect
 	 * @param options.deaf Optional boolean value to specify whether to deafen or undeafen the current bot user
 	 * @param options.mute Optional boolean value to specify whether to mute or unmute the current bot user
 	 * @returns The created player
@@ -1275,13 +1276,10 @@ class Manager extends EventEmitter {
 		}
 
 		try {
-			const node = this.idealNode;
-			if (!node) throw new Error("Can't find any nodes to connect on");
-
-			const player = new Player(node, connection);
+			const player = new Player(options.node, connection);
 
 			await player.sendServerUpdate();
-			node.players.set(player.guildId, player);
+			options.node.players.set(player.guildId, player);
 
 			connection.established = true;
 			return player;
@@ -1360,7 +1358,6 @@ class Manager extends EventEmitter {
 		return fetch(
 			`https://api.spotify.com/v1${endpoint}`,
 			_.merge(
-				{},
 				{
 					headers: {
 						Authorization: `Bearer ${process.env.SpotifyAccessToken}`,
@@ -1390,6 +1387,7 @@ module.exports = {
 	VoiceState,
 	OpCode,
 	LoadType,
+	TrackEndReason,
 	Connection,
 	Node,
 	Player,
