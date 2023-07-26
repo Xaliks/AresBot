@@ -343,7 +343,7 @@ class Player extends EventEmitter {
 		if (textChannel) this.textChannel = textChannel;
 		if ((fetchLyrics ?? !track.lyrics) && track.info.sourceName !== "youtube") {
 			this.node.manager
-				.fetchLyrics(track.info.artists.join(" & "), track.info.title)
+				.fetchLyrics(track.info.title, track.info.artists.join(" & "))
 				.then((lyrics) => (track.lyrics = lyrics));
 		}
 
@@ -581,11 +581,7 @@ class Queue extends Array {
 	}
 
 	add(track) {
-		const mergedTrack = _.merge({}, TrackDefaultOptions, track);
-
-		this.push(mergedTrack);
-
-		return mergedTrack;
+		return this.push(track);
 	}
 
 	remove(num) {
@@ -1304,7 +1300,7 @@ class Manager extends EventEmitter {
 		return player;
 	}
 
-	async fetchLyrics(author, title) {
+	async fetchLyrics(title, author) {
 		const searchData = await fetch(`https://api.genius.com/search?q=${encodeURIComponent(`${title} by ${author}`)}`, {
 			headers: { Authorization: `Bearer ${process.env.GeniusAccessToken}` },
 		}).then((data) => data.json());
@@ -1313,9 +1309,14 @@ class Manager extends EventEmitter {
 				hit?.result.url.endsWith("-lyrics") &&
 				hit.result.full_title
 					.replace(/[\u200B-\u200D\uFEFF]/g, "")
-					.toLowerCase()
 					.trim()
-					.includes(title.replace(/[\u200B-\u200D\uFEFF]/g, "").toLowerCase()),
+					.toLowerCase()
+					.includes(
+						title
+							.replace(/[\u200B-\u200D\uFEFF]/g, "")
+							.trim()
+							.toLowerCase(),
+					),
 		)[0]?.result;
 
 		if (lyricsData) {
