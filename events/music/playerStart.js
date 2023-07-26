@@ -3,5 +3,8 @@ module.exports = async (player, track) => {
 
 	const { embed, components } = bot.functions.updatePlayerMessage(player, track);
 
-	player.playerMessage = await player.textChannel.send({ embeds: [embed], components }).catch(() => null);
+	return player.textChannel
+		.send({ embeds: [embed], components })
+		.then((message) => (player.messageId = message.id))
+		.catch(() => null);
 };

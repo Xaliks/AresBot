@@ -4,36 +4,22 @@ const { TrackEndReason } = require("../../system/structures/MusicManager");
 
 module.exports = (player, track, reason) => {
 	if (reason === TrackEndReason.REPLACED) return;
+	const { embed } = bot.functions.updatePlayerMessage(player, track);
+
 	if (reason === TrackEndReason.LOAD_FAILED) {
-		player.playerMessage
-			?.edit({
-				embeds: [
-					new Embed()
-						.setAuthor({ name: track.info.artists.join(", ") })
-						.setTitle(track.info.title)
-						.setURL(track.info.uri)
-						.setThumbnail(track.info.artworkUrl || null)
-						.setDescription("Произошла какая-то проблема с загрузкой этого трека :(")
-						.setFooter({ iconURL: track.requestedBy.displayAvatarURL(), text: `Запросил: ${track.requestedBy.username}` }),
-				],
+		player.textChannel?.messages
+			.edit(player.messageId, {
+				embeds: [embed.setFields().setDescription("Произошла какая-то проблема с загрузкой этого трека :(")],
 				components: [],
 			})
-			.catch(_.noop);
+			.catch(() => (player.messageId = null));
 	} else {
-		player.playerMessage
-			?.edit({
-				embeds: [
-					new Embed()
-						.setAuthor({ name: track.info.artists.join(", ") })
-						.setTitle(track.info.title)
-						.setURL(track.info.uri)
-						.setThumbnail(track.info.artworkUrl || null)
-						.setDescription("Трек прослушан.")
-						.setFooter({ iconURL: track.requestedBy.displayAvatarURL(), text: `Запросил: ${track.requestedBy.username}` }),
-				],
+		player.textChannel?.messages
+			.edit(player.messageId, {
+				embeds: [embed.setFields().setDescription("Трек прослушан.")],
 				components: [],
 			})
-			.catch(_.noop);
+			.catch(() => (player.messageId = null));
 	}
 
 	if (player.queue.size > player.queue.position) {

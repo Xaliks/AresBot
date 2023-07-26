@@ -14,9 +14,11 @@ module.exports.run = async (interaction) => {
 
 	const { embed, components } = bot.functions.updatePlayerMessage(player, track);
 
-	await player.playerMessage?.delete().catch(_.noop);
+	player.textChannel?.messages.delete(player.messageId).catch(_.noop);
 	player.textChannel = interaction.channel;
-	player.playerMessage = await interaction.editReply({ embeds: [embed], components, fetchReply: true });
+	return interaction
+		.editReply({ embeds: [embed], components, fetchReply: true })
+		.then((message) => (player.messageId = message.id));
 };
 
 module.exports.command = new SlashCommandBuilder().setName("current").setDescription("Показать текущий трек.");

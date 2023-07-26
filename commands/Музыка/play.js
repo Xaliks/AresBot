@@ -11,6 +11,7 @@ module.exports.run = async (interaction) => {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", { command: this });
 	}
 	if (
+		bot.musicManager.players.get(interaction.guild.id) &&
 		interaction.guild.members.me.voice.channelId &&
 		interaction.guild.members.me.voice.channelId !== interaction.member.voice.channelId
 	) {
@@ -53,13 +54,22 @@ module.exports.run = async (interaction) => {
 	if ([LoadType.SEARCH, LoadType.TRACK].includes(result.loadType)) {
 		track = _.isArray(result.data) ? result.data[0] : result.data;
 
-		bot.functions.success(
-			interaction,
-			`Трек [\`${track.info.title}\`](<${track.info.uri}>) **[${bot.functions.humanizeTime(
-				track.info.length,
-				false,
-			)}]** был добавлен в очередь!`,
-		);
+		if (track.isStream) {
+			bot.functions.success(
+				interaction,
+				`Эфир [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) был добавлен в очередь!`,
+			);
+		} else {
+			track.fetchLyrics();
+
+			bot.functions.success(
+				interaction,
+				`Трек [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) **[${bot.functions.humanizeTime(
+					track.length,
+					false,
+				)}]** был добавлен в очередь!`,
+			);
+		}
 	} else {
 		return bot.functions.error(interaction, "Плейлисты пока не поддерживаются :(");
 	}
@@ -70,6 +80,7 @@ module.exports.run = async (interaction) => {
 		filters: { volume: 0.3 },
 		textChannel: interaction.channel,
 		requestedBy: interaction.user,
+		fetchLyrics: false,
 	});
 };
 

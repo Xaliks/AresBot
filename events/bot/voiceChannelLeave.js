@@ -32,8 +32,7 @@ module.exports = async (voiceState, switched = false) => {
 		if (voiceState.id === bot.user.id) {
 			const player = bot.musicManager.players.get(voiceState.guild.id);
 			if (player) {
-				player.playerMessage?.delete().catch(_.noop);
-
+				player.textChannel?.messages.delete(player.messageId).catch(_.noop);
 				player.textChannel
 					?.send({
 						embeds: [new Embed().setErrorTitle().setDescription("Меня выгнали из канала. Плеер остановлен.")],

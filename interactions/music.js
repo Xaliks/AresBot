@@ -63,10 +63,10 @@ module.exports = async (interaction) => {
 			.setTitle(`Очередь треков ${escapeMarkdown(interaction.guild.name)}`)
 			.setDescription(
 				queue[0]
-					.map(({ info, requestedBy }, index) => {
-						let text = `[\`${info.title.replace(/\`/g, "")}\`](<${info.uri}>) [${
-							info.isStream ? "Эфир" : bot.functions.humanizeTime(info.length, false)
-						}] — ${requestedBy}`;
+					.map((track, index) => {
+						let text = `[\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
+							track.isStream ? "Эфир" : bot.functions.humanizeTime(track.length, false)
+						}] — ${track.requestedBy}`;
 						if (index + 1 === player.queue.position) text = `<:trackPlay:1132326577934438572> **${text}**`;
 						else text = `${index + 1}. ${text}`;
 
@@ -76,7 +76,7 @@ module.exports = async (interaction) => {
 			)
 			.setFooter({
 				text: `Всего ${player.queue.size} треков длительностью ${bot.functions.humanizeTime(
-					player.queue.filter((track) => !track.info.isStream).reduce((length, { info }) => length + info.length, 0),
+					player.queue.filter((track) => !track.isStream).reduce((length, track) => length + track.length, 0),
 					false,
 				)}`,
 			})
@@ -121,8 +121,6 @@ module.exports = async (interaction) => {
 	}
 
 	if (["previous", "next"].includes(interactionId)) {
-		await player.playerMessage.delete().catch(_.noop);
-
 		const playTrackOptions = {
 			addToQueue: false,
 			force: true,
@@ -138,13 +136,14 @@ module.exports = async (interaction) => {
 			playTrackOptions.queuePosition = player.queue.position + 1;
 		}
 
+		interaction.message.delete().catch(_.noop);
 		await player.playTrack(playTrackOptions);
 
 		return interaction.deferUpdate();
 	}
 
 	if (interactionId === "stop") {
-		player.playerMessage.delete();
+		interaction.message.delete();
 		player.textChannel.send({
 			embeds: [
 				new Embed().setSuccessTitle().setDescription(`Воспроизведение остановлено участником ${interaction.user}.`),

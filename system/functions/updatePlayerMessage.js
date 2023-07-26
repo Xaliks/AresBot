@@ -6,15 +6,19 @@ module.exports = (player, track) => {
 	const nextTracks = player.queue.nextTracks;
 
 	const embed = new Embed()
-		.setAuthor({ name: track.info.artists.join(", ") })
-		.setTitle(escapeMarkdown(track.info.title))
-		.setURL(track.info.uri)
-		.setThumbnail(track.info.artworkUrl || null)
+		.setAuthor({
+			iconURL: track.artists[0].image,
+			name: track.artists.map((artist) => artist.name).join(", "),
+			url: track.artists[0].url,
+		})
+		.setTitle(escapeMarkdown(track.title))
+		.setURL(track.url)
+		.setThumbnail(track.artworkUrl)
 		.addFields(
 			{
 				name: "Длительность",
-				value: `\`[${bot.functions.humanizeTime(track.info.position)} / ${
-					track.info.isStream ? "Эфир" : bot.functions.humanizeTime(track.info.length)
+				value: `\`[${bot.functions.humanizeTime(track.position)} / ${
+					track.isStream ? "Эфир" : bot.functions.humanizeTime(track.length)
 				}]\``,
 				inline: true,
 			},
@@ -28,10 +32,10 @@ module.exports = (player, track) => {
 		.setTimestamp(null);
 
 	if (nextTracks.length) {
-		const tracks = nextTracks.slice(0, 3).map(({ info, requestedBy }, index) => {
-			return `${index + player.queue.size}. [\`${info.title}\`](<${info.uri}>) [${
-				info.isStream ? "Эфир" : bot.functions.humanizeTime(info.length, false)
-			}] — ${requestedBy}`;
+		const tracks = nextTracks.slice(0, 3).map((track, index) => {
+			return `${index + player.queue.size}. [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
+				track.isStream ? "Эфир" : bot.functions.humanizeTime(track.length, false)
+			}] — ${track.requestedBy}`;
 		});
 
 		if (nextTracks.length > 3) {

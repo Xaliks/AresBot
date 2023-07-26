@@ -63,25 +63,6 @@ const NodeDefaultOptions = {
 	secure: false,
 };
 
-const TrackDefaultOptions = {
-	encoded: null,
-	info: {
-		identifier: null,
-		isSeekable: false,
-		artists: [],
-		length: 0,
-		isStream: false,
-		position: 0,
-		title: null,
-		uri: null,
-		artworkUrl: null,
-		isrc: null,
-		sourceName: null,
-	},
-	lyrics: null,
-	requestedBy: null,
-};
-
 function wait(ms) {
 	return new Promise((resolve) => {
 		setTimeout(resolve, ms);
@@ -288,7 +269,7 @@ class Player extends EventEmitter {
 		this.ping = 0;
 		this.filters = {};
 		this.textChannel = null;
-		this.playerMessage = null;
+		this.messageId = null;
 	}
 
 	emit(name, ...args) {
@@ -337,15 +318,11 @@ class Player extends EventEmitter {
 		this.volume = volume;
 		this.filters = { ...this.filters, ...filters };
 
-		track = _.merge({}, TrackDefaultOptions, track, { requestedBy });
 		if (addToQueue) this.queue.add(track);
 		if (queuePosition) this.queue.position = queuePosition;
 		if (textChannel) this.textChannel = textChannel;
-		if ((fetchLyrics ?? !track.lyrics) && track.info.sourceName !== "youtube") {
-			this.node.manager
-				.fetchLyrics(track.info.title, track.info.artists.join(" & "))
-				.then((lyrics) => (track.lyrics = lyrics));
-		}
+		if (requestedBy) track.requestedBy = requestedBy;
+		if (fetchLyrics && track.sourceName !== "youtube") track.fetchLyrics();
 
 		if (force || !this.playing) {
 			await this.node.rest.updatePlayer({
@@ -355,7 +332,7 @@ class Player extends EventEmitter {
 					encodedTrack: track.encoded,
 					paused,
 					position,
-					endTime: endTime || track.info.length,
+					endTime: endTime || track.length,
 					volume,
 					filters,
 				},
@@ -465,7 +442,7 @@ class Player extends EventEmitter {
 		this.ping = 0;
 		this.filters = {};
 		this.textChannel = null;
-		this.playerMessage = null;
+		this.messageId = null;
 
 		return this;
 	}
@@ -516,8 +493,8 @@ class Player extends EventEmitter {
 		this.position = position;
 		this.ping = ping;
 
-		if (position && this.queue.currentTrack.info.position !== position) {
-			this.queue.currentTrack.info.position = position;
+		if (position && this.queue.currentTrack.position !== position) {
+			this.queue.currentTrack.position = position;
 
 			this.emit("update", this.queue.currentTrack);
 		}
@@ -530,7 +507,7 @@ class Player extends EventEmitter {
 	onPlayerEvent(json) {
 		switch (json.type) {
 			case "TrackStartEvent":
-				this.queue.currentTrack.info.position = json.track.info.position;
+				this.queue.currentTrack.position = json.track.info.position;
 
 				this.emit("start", _.clone(this.queue.currentTrack));
 				break;
@@ -558,6 +535,71 @@ class Player extends EventEmitter {
 					`[Player] -> [Node] : Unknown Player Event Type ${json.type} | Guild: ${this.guildId}`,
 				);
 		}
+	}
+}
+
+class Track {
+	constructor(manager, data) {
+		this.manager = manager;
+
+		this.encoded = null;
+		this.id = null;
+		this.isSeekable = false;
+		this.isStream = false;
+		this.artists = [];
+		this.length = 0;
+		this.position = 0;
+		this.title = "Неизвестный трек";
+		this.url = null;
+		this.artworkUrl = null;
+		this.sourceName = null;
+		this.lyrics = null;
+
+		this._patch(data);
+	}
+
+	_patch(data) {
+		data = { ...data, ...data.info };
+
+		if (!this.id && "identifier" in data) data.id = data.identifier;
+		if (!this.artists.length && "author" in data) data.artists = [{ name: data.author, url: null, image: null }];
+		if (!this.url && "uri" in data) data.url = data.uri;
+
+		for (const key in data) if (key in this) this[key] = data[key];
+
+		data.artists = data.artists.map((artist) => {
+			return { name: artist.name || null, url: artist.url || null, image: artist.image || null };
+		});
+	}
+
+	get lavalinkData() {
+		return {
+			encoded: this.encoded,
+			info: {
+				identifier: this.id,
+				isSeekable: this.isSeekable,
+				isStream: this.isStream,
+				author: this.artists.map((artist) => artist.name).join(", "),
+				length: this.length,
+				position: this.position,
+				title: this.title,
+				uri: this.url,
+				artworkUrl: this.image,
+				source: this.source,
+			},
+		};
+	}
+
+	async fetchLyrics(force = false) {
+		if (this.lyrics && !force) return this.lyrics;
+
+		const lyrics = await this.manager.fetchLyrics(
+			`${this.title} by ${this.artists.map((artist) => artist.name).join(" & ")}`,
+			this.title,
+		);
+		this.lyrics = lyrics;
+
+		return lyrics;
 	}
 }
 
@@ -589,7 +631,7 @@ class Queue extends Array {
 	}
 
 	set(num, track) {
-		return this.splice(num - 1, 1, _.merge({}, TrackDefaultOptions, track));
+		return this.splice(num - 1, 1, track);
 	}
 
 	get(num) {
@@ -654,33 +696,34 @@ class Rest {
 		}
 
 		const closestTrack =
-			youtubeVideos.data.find(({ info }) => {
+			youtubeVideos.data.find((video) => {
 				return (
 					// Find by author name
-					track.artists.some(({ name }) => [name, `${name} - Topic`].includes(info.artists[0])) ||
+					track.artists.some(({ name }) => [name, `${name} - Topic`].includes(video.artists[0].name)) ||
 					// Find by track length
-					(info.duration >= track.duration_ms - 2_000 && info.duration <= track.duration_ms + 2_000)
+					(video.duration >= track.duration_ms - 2_000 && video.duration <= track.duration_ms + 2_000)
 				);
 			}) || youtubeVideos.data[0];
 
 		return {
 			loadType: LoadType.TRACK,
-			data: {
+			data: new Track(this.node.manager, {
 				encoded: closestTrack.encoded,
-				info: {
-					identifier: track.id,
-					isSeekable: true,
-					artists: track.artists.map((artist) => artist.name),
-					length: closestTrack.info.length,
-					isStream: false,
-					position: 0,
-					title: track.name,
-					uri: track.external_urls.spotify,
-					artworkUrl: track.album.images[0].url,
-					isrc: track.external_ids.isrc,
-					sourceName: "spotify",
-				},
-			},
+				id: track.id,
+				title: track.name,
+				isSeekable: true,
+				artists: track.artists.map((artist) => {
+					return {
+						name: artist.name,
+						url: artist.external_urls.spotify,
+						image: null,
+					};
+				}),
+				length: closestTrack.length,
+				url: track.external_urls.spotify,
+				artworkUrl: track.album.images[0].url,
+				sourceName: "spotify",
+			}),
 		};
 	}
 
@@ -696,22 +739,11 @@ class Rest {
 		});
 
 		if (data.loadType === LoadType.SEARCH) {
-			data.data = data.data.map((track) => {
-				track.info.artists = [track.info.author];
-				delete track.info.author;
-
-				return track;
-			});
+			data.data = data.data.map((track) => new Track(this.node.manager, track));
 		} else if (data.loadType === LoadType.PLAYLIST) {
-			data.data.tracks = data.data.tracks.map((track) => {
-				track.info.artists = [track.info.author];
-				delete track.info.author;
-
-				return track;
-			});
+			data.data.tracks = data.data.tracks.map((track) => new Track(this.node.manager, track));
 		} else if (data.loadType === LoadType.TRACK) {
-			data.data.info.artists = [data.data.info.author];
-			delete data.data.author;
+			data.data = new Track(this.node.manager, data.data);
 		}
 
 		return data;
@@ -726,7 +758,7 @@ class Rest {
 		return this.fetch({
 			endpoint: "/decodetrack",
 			options: { params: { track } },
-		});
+		}).then((data) => new Track(this.node.manager, data));
 	}
 
 	/**
@@ -1300,23 +1332,24 @@ class Manager extends EventEmitter {
 		return player;
 	}
 
-	async fetchLyrics(title, author) {
-		const searchData = await fetch(`https://api.genius.com/search?q=${encodeURIComponent(`${title} by ${author}`)}`, {
+	async fetchLyrics(query, title) {
+		const searchData = await fetch(`https://api.genius.com/search?q=${encodeURIComponent(query)}`, {
 			headers: { Authorization: `Bearer ${process.env.GeniusAccessToken}` },
 		}).then((data) => data.json());
 		const lyricsData = searchData.response?.hits.filter(
 			(hit) =>
 				hit?.result.url.endsWith("-lyrics") &&
-				hit.result.full_title
-					.replace(/[\u200B-\u200D\uFEFF]/g, "")
-					.trim()
-					.toLowerCase()
-					.includes(
-						title
-							.replace(/[\u200B-\u200D\uFEFF]/g, "")
-							.trim()
-							.toLowerCase(),
-					),
+				(!title ||
+					hit.result.full_title
+						.replace(/[\u200B-\u200D\uFEFF]/g, "")
+						.trim()
+						.toLowerCase()
+						.includes(
+							title
+								.replace(/[\u200B-\u200D\uFEFF]/g, "")
+								.trim()
+								.toLowerCase(),
+						)),
 		)[0]?.result;
 
 		if (lyricsData) {

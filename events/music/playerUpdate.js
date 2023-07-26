@@ -1,7 +1,9 @@
 module.exports = async (player, track) => {
-	if (!player.playerMessage) return;
+	if (!player.messageId || !player.textChannel) return;
 
 	const { embed, components } = bot.functions.updatePlayerMessage(player, track);
 
-	player.playerMessage = await player.playerMessage.edit({ embeds: [embed], components }).catch(() => null);
+	return player.textChannel.messages
+		.edit(player.messageId, { embeds: [embed], components })
+		.catch(() => (player.messageId = null));
 };
