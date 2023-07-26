@@ -1425,6 +1425,7 @@ module.exports = {
 	Connection,
 	Node,
 	Player,
+	Track,
 	Rest,
 	Manager,
 };

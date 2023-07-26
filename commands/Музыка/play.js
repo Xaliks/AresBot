@@ -11,7 +11,7 @@ module.exports.run = async (interaction) => {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", { command: this });
 	}
 	if (
-		bot.musicManager.players.get(interaction.guild.id) &&
+		bot.musicManager.players.has(interaction.guild.id) &&
 		interaction.guild.members.me.voice.channelId &&
 		interaction.guild.members.me.voice.channelId !== interaction.member.voice.channelId
 	) {
