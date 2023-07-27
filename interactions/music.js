@@ -75,7 +75,11 @@ module.exports = async (interaction) => {
 					.join("\n"),
 			)
 			.setFooter({
-				text: `Всего ${player.queue.size} треков длительностью ${bot.functions.humanizeTime(
+				text: `Всего ${bot.functions.plural(player.queue.size, [
+					"трек",
+					"трека",
+					"треков",
+				])} длительностью ${bot.functions.humanizeTime(
 					player.queue.filter((track) => !track.isStream).reduce((length, track) => length + track.length, 0),
 					false,
 				)}`,
