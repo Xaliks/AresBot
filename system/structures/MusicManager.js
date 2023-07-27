@@ -498,14 +498,13 @@ class Player extends EventEmitter {
 	 * Handle player update data
 	 */
 	onPlayerUpdate(json) {
-		console.log(json);
 		const { position, ping } = json.state;
 
-		this.playing = true;
 		this.position = position;
 		this.ping = ping;
 
 		if (position && this.queue.currentTrack.position !== position) {
+			this.playing = true;
 			this.queue.currentTrack.position = position;
 
 			this.emit("update", this.queue.currentTrack);
@@ -519,6 +518,7 @@ class Player extends EventEmitter {
 	onPlayerEvent(json) {
 		switch (json.type) {
 			case "TrackStartEvent":
+				this.playing = true;
 				this.queue.currentTrack.position = json.track.info.position;
 
 				this.emit("start", _.clone(this.queue.currentTrack));
