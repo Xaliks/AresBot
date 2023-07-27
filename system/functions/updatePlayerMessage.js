@@ -33,7 +33,7 @@ module.exports = (player, track) => {
 
 	if (nextTracks.length) {
 		const tracks = nextTracks.slice(0, 3).map((track, index) => {
-			return `${index + player.queue.size}. [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
+			return `${index + player.queue.position + 1}. [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
 				track.isStream ? "Эфир" : bot.functions.humanizeTime(track.length, false)
 			}] — ${track.requestedBy}`;
 		});
