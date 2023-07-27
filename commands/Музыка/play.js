@@ -71,7 +71,28 @@ module.exports.run = async (interaction) => {
 			);
 		}
 	} else {
-		return bot.functions.error(interaction, "Плейлисты пока не поддерживаются :(");
+		const tracks = result.data.tracks.map((track) => {
+			track.requestedBy = interaction.user;
+			player.queue.add(track);
+			return track;
+		});
+
+		[track] = tracks;
+		track.fetchLyrics();
+
+		bot.functions.success(
+			interaction,
+			`Плейлист [\`${result.data.info.name.replace(/`/g, "'")}\`](<${result.data.info.url}>) с **${
+				tracks.length
+			}** ${bot.functions.plural(
+				tracks.length,
+				["треком", "треками", "треками"],
+				false,
+			)} общей длительностью **[${bot.functions.humanizeTime(
+				tracks.filter((track) => !track.isStream).reduce((length, track) => track.length + length, 0),
+				false,
+			)}]** был добавлен в очередь!`,
+		);
 	}
 
 	return player.playTrack({
@@ -80,6 +101,7 @@ module.exports.run = async (interaction) => {
 		filters: { volume: 0.3 },
 		textChannel: interaction.channel,
 		requestedBy: interaction.user,
+		addToQueue: result.loadType !== LoadType.PLAYLIST,
 		fetchLyrics: false,
 	});
 };

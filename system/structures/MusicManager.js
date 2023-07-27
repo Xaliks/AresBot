@@ -70,6 +70,7 @@ function wait(ms) {
 }
 
 const SPOTIFY_TRACK_REGEX = /(spotify:track:|(?:https?:\/\/)?(?:www\.)?open\.spotify\.com\/track\/)(?<id>[a-zA-Z0-9]{22})/;
+const SPOTIFY_ALBUM_REGEX = /(spotify:album:|(?:https?:\/\/)?(?:www\.)?open\.spotify\.com\/album\/)(?<id>[a-zA-Z0-9]{22})/;
 
 class Connection extends EventEmitter {
 	/**
@@ -318,6 +319,16 @@ class Player extends EventEmitter {
 		this.volume = volume;
 		this.filters = { ...this.filters, ...filters };
 
+		if (!track.encoded) {
+			if (track.sourceName === "spotify") {
+				const youtubeVideo = await this.node.rest.findTrackYoutube(track);
+				if (youtubeVideo) {
+					track.encoded = youtubeVideo.encoded;
+					track.length = youtubeVideo.length;
+				}
+			}
+		}
+
 		if (addToQueue) this.queue.add(track);
 		if (queuePosition) this.queue.position = queuePosition;
 		if (textChannel) this.textChannel = textChannel;
@@ -487,6 +498,7 @@ class Player extends EventEmitter {
 	 * Handle player update data
 	 */
 	onPlayerUpdate(json) {
+		console.log(json);
 		const { position, ping } = json.state;
 
 		this.playing = true;
@@ -672,59 +684,64 @@ class Rest {
 
 			if (spotifyTrack.error) return { loadType: LoadType.EMPTY, data: null };
 
-			return this.resolveSpotifyTrack(spotifyTrack);
+			return {
+				loadType: LoadType.TRACK,
+				data: this.node.manager.resolveSpotifyTrack(spotifyTrack),
+			};
+		}
+
+		if (SPOTIFY_ALBUM_REGEX.test(query)) {
+			const albumId = query.match(SPOTIFY_ALBUM_REGEX).groups.id;
+			const spotifyAlbum = await this.node.manager.fetchSpotify(`/albums/${albumId}`);
+
+			if (spotifyAlbum.error) return { loadType: LoadType.EMPTY, data: null };
+
+			return {
+				loadType: LoadType.PLAYLIST,
+				data: {
+					info: {
+						name: spotifyAlbum.name,
+						url: spotifyAlbum.external_urls.spotify,
+					},
+					tracks: spotifyAlbum.tracks.items.map((track) =>
+						this.node.manager.resolveSpotifyTrack({ album: spotifyAlbum, ...track }),
+					),
+				},
+			};
 		}
 
 		const firstTryLoad = await this.resolve(query);
 		if (firstTryLoad.loadType !== LoadType.EMPTY) return firstTryLoad;
 
 		const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track&limit=1`);
-		if (spotifySongs.tracks?.total) return this.resolveSpotifyTrack(spotifySongs.tracks.items[0]);
+		if (spotifySongs.tracks?.total) {
+			return {
+				loadType: LoadType.SEARCH,
+				data: spotifySongs.tracks.items.map((track) => this.node.manager.resolveSpotifyTrack(track)),
+			};
+		}
 
 		return this.resolve(`ytsearch:${query}`);
 	}
 
-	async resolveSpotifyTrack(track) {
+	async findTrackYoutube(track) {
 		const youtubeVideos = await this.resolve(
-			`ytsearch:${track.artists.map((artist) => artist.name).join(", ")} - ${track.name}`,
+			`ytsearch:${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
 		);
-		if (youtubeVideos.loadType !== LoadType.SEARCH) {
-			return {
-				loadType: LoadType.ERROR,
-				data: { message: "Could not find the track.", severity: "common", cause: "" },
-			};
-		}
+		if (youtubeVideos.loadType !== LoadType.SEARCH) return null;
 
-		const closestTrack =
+		return (
 			youtubeVideos.data.find((video) => {
 				return (
 					// Find by author name
 					track.artists.some(({ name }) => [name, `${name} - Topic`].includes(video.artists[0].name)) ||
 					// Find by track length
-					(video.duration >= track.duration_ms - 2_000 && video.duration <= track.duration_ms + 2_000)
+					(video.length >= track.length - 2_000 && video.length <= track.length + 2_000)
 				);
-			}) || youtubeVideos.data[0];
-
-		return {
-			loadType: LoadType.TRACK,
-			data: new Track(this.node.manager, {
-				encoded: closestTrack.encoded,
-				id: track.id,
-				title: track.name,
-				isSeekable: true,
-				artists: track.artists.map((artist) => {
-					return {
-						name: artist.name,
-						url: artist.external_urls.spotify,
-						image: null,
-					};
-				}),
-				length: closestTrack.length,
-				url: track.external_urls.spotify,
-				artworkUrl: track.album.images[0].url,
-				sourceName: "spotify",
-			}),
-		};
+			}) ||
+			youtubeVideos.data[0] ||
+			null
+		);
 	}
 
 	/**
@@ -741,6 +758,7 @@ class Rest {
 		if (data.loadType === LoadType.SEARCH) {
 			data.data = data.data.map((track) => new Track(this.node.manager, track));
 		} else if (data.loadType === LoadType.PLAYLIST) {
+			data.data.info.url = identifier;
 			data.data.tracks = data.data.tracks.map((track) => new Track(this.node.manager, track));
 		} else if (data.loadType === LoadType.TRACK) {
 			data.data = new Track(this.node.manager, data.data);
@@ -1401,6 +1419,25 @@ class Manager extends EventEmitter {
 				fetchOptions,
 			),
 		).then((data) => data.json());
+	}
+
+	resolveSpotifyTrack(spotifyTrack) {
+		return new Track(this, {
+			id: spotifyTrack.id,
+			title: spotifyTrack.name,
+			isSeekable: true,
+			artists: spotifyTrack.artists.map((artist) => {
+				return {
+					name: artist.name,
+					url: artist.external_urls.spotify,
+					image: null,
+				};
+			}),
+			url: spotifyTrack.external_urls.spotify,
+			length: spotifyTrack.duration_ms,
+			artworkUrl: spotifyTrack.album.images[0].url,
+			sourceName: "spotify",
+		});
 	}
 
 	/**
