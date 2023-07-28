@@ -23,6 +23,18 @@ module.exports = (player, track, reason) => {
 	}
 
 	if (player.queue.size > player.queue.position) {
+		if (!bot.channels.cache.get(player.connection.channelId).members.filter((member) => !member.user.bot).size) {
+			player.textChannel
+				?.send({
+					embeds: [
+						new Embed().setSuccessTitle().setDescription("В голосовом канале никого не осталось. Останавливаю плеер."),
+					],
+				})
+				.catch(_.noop);
+
+			return player.destroyPlayer();
+		}
+
 		player.playTrack({
 			track: player.queue.nextTracks[0],
 			queuePosition: player.queue.position + 1,
