@@ -56,24 +56,23 @@ module.exports = async (interaction) => {
 	}
 
 	if (interactionId === "queue") {
-		const queue = _.chunk(player.queue, 10);
+		const queue = _.chunk(
+			player.queue.map((track, index) => {
+				let text = `[\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
+					track.isStream ? "Эфир" : bot.functions.humanizeTime(track.length, false)
+				}] — ${track.requestedBy}`;
+				if (index + 1 === player.queue.position) text = `<:trackPlay:1132326577934438572> **${text}**`;
+				else text = `${index + 1}. ${text}`;
+
+				return text;
+			}),
+			15,
+		);
 
 		const embed = new Embed()
 			.setThumbnail(interaction.guild.iconURL({ size: 4096 }))
 			.setTitle(`Очередь треков ${escapeMarkdown(interaction.guild.name)}`)
-			.setDescription(
-				queue[0]
-					.map((track, index) => {
-						let text = `[\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
-							track.isStream ? "Эфир" : bot.functions.humanizeTime(track.length, false)
-						}] — ${track.requestedBy}`;
-						if (index + 1 === player.queue.position) text = `<:trackPlay:1132326577934438572> **${text}**`;
-						else text = `${index + 1}. ${text}`;
-
-						return text;
-					})
-					.join("\n"),
-			)
+			.setDescription(queue[0].join("\n"))
 			.setFooter({
 				text: `Всего ${bot.functions.plural(player.queue.size, [
 					"трек",
@@ -97,7 +96,7 @@ module.exports = async (interaction) => {
 			sendOptions: { ephemeral: true, embeds: [embed] },
 
 			pageSwitchFunction: async (page) => {
-				embed.setDescription(escapeMarkdown(queue.at(page - 1)));
+				embed.setDescription(queue.at(page - 1).join("\n"));
 
 				return { embeds: [embed] };
 			},
@@ -107,6 +106,7 @@ module.exports = async (interaction) => {
 			disableButtons: true,
 			totalPages: queue.length,
 			restrictToId: interaction.user.id,
+			collectTime: 60_000 * 60,
 		});
 
 		return paginator.start();
