@@ -69,8 +69,13 @@ function wait(ms) {
 	});
 }
 
-const SPOTIFY_TRACK_REGEX = /(spotify:track:|(?:https?:\/\/)?(?:www\.)?open\.spotify\.com\/track\/)(?<id>[a-zA-Z0-9]{22})/;
-const SPOTIFY_ALBUM_REGEX = /(spotify:album:|(?:https?:\/\/)?(?:www\.)?open\.spotify\.com\/album\/)(?<id>[a-zA-Z0-9]{22})/;
+const SPOTIFY_BASE_URL_REGEX = "(?:https?://)?(?:www.)?(?:open|play|embed).spotify.com";
+const SPOTIFY_ID_REGEX = "(?<id>[a-zA-Z0-9]{22})";
+const SPOTIFY_TRACK_REGEX = new RegExp(`(spotify:track:|${SPOTIFY_BASE_URL_REGEX}/track/)${SPOTIFY_ID_REGEX}`);
+const SPOTIFY_ALBUM_REGEX = new RegExp(`(spotify:album:|${SPOTIFY_BASE_URL_REGEX}/album/)${SPOTIFY_ID_REGEX}`);
+const SPOTIFY_PLAYLIST_REGEX = new RegExp(
+	`(?:(?:spotify:(?:(?:user:\w{1,30}(?::playlist)?)|(?:playlist)):)|(?:${SPOTIFY_BASE_URL_REGEX}/(?:(?:user\/\w{1,30}(?:\/playlist)?)|(?:playlist))\/))${SPOTIFY_ID_REGEX}`,
+);
 
 class Connection extends EventEmitter {
 	/**
@@ -706,6 +711,24 @@ class Rest {
 					tracks: spotifyAlbum.tracks.items.map((track) =>
 						this.node.manager.resolveSpotifyTrack({ album: spotifyAlbum, ...track }),
 					),
+				},
+			};
+		}
+
+		if (SPOTIFY_PLAYLIST_REGEX.test(query)) {
+			const playlistId = query.match(SPOTIFY_PLAYLIST_REGEX).groups.id;
+			const spotifyPlaylist = await this.node.manager.fetchSpotify(`/playlists/${playlistId}`);
+
+			if (spotifyPlaylist.error) return { loadType: LoadType.EMPTY, data: null };
+
+			return {
+				loadType: LoadType.PLAYLIST,
+				data: {
+					info: {
+						name: spotifyPlaylist.name,
+						url: spotifyPlaylist.external_urls.spotify,
+					},
+					tracks: spotifyPlaylist.tracks.items.map(({ track }) => this.node.manager.resolveSpotifyTrack(track)),
 				},
 			};
 		}
