@@ -2,6 +2,8 @@
 
 const { EventEmitter, once } = require("node:events");
 const { Collection } = require("discord.js");
+const { fetch } = require("undici");
+const crypto = require("node:crypto");
 const cheerio = require("cheerio");
 const ws = require("ws");
 const _ = require("lodash");
@@ -75,6 +77,15 @@ const SPOTIFY_TRACK_REGEX = new RegExp(`(spotify:track:|${SPOTIFY_BASE_URL_REGEX
 const SPOTIFY_ALBUM_REGEX = new RegExp(`(spotify:album:|${SPOTIFY_BASE_URL_REGEX}/album/)${SPOTIFY_ID_REGEX}`);
 const SPOTIFY_PLAYLIST_REGEX = new RegExp(
 	`(?:(?:spotify:(?:(?:user:\w{1,30}(?::playlist)?)|(?:playlist)):)|(?:${SPOTIFY_BASE_URL_REGEX}/(?:(?:user\/\w{1,30}(?:\/playlist)?)|(?:playlist))\/))${SPOTIFY_ID_REGEX}`,
+);
+
+const YANDEXMUSIC_BASE_URL_REGEX = "(?:https?://)?(?:www.)?music.yandex.(?:com|ru)";
+const YANDEXMUSIC_TRACK_REGEX = new RegExp(`${YANDEXMUSIC_BASE_URL_REGEX}/(?:album/\\d+/)?track/(?<id>\\d+)`);
+// eslint-disable-next-line no-unused-vars
+const YANDEXMUSIC_ALBUM_REGEX = new RegExp(`${YANDEXMUSIC_BASE_URL_REGEX}/album/(?<id>\\d+)`);
+// eslint-disable-next-line no-unused-vars
+const YANDEXMUSIC_PLAYLIST_REGEX = new RegExp(
+	`${YANDEXMUSIC_BASE_URL_REGEX}/users/[a-zA-Z0-9-.]{1,30}/playlists/(?<id>\\d+)`,
 );
 
 class Connection extends EventEmitter {
@@ -324,19 +335,47 @@ class Player extends EventEmitter {
 		this.volume = volume;
 		this.filters = { ...this.filters, ...filters };
 
-		// Trying to find the same track in the queue
-		// If found, set encoded and length props to current
-		const sameTrack = this.queue.find((queueTrack) => queueTrack.id === track.id);
-		if (sameTrack) {
-			track.encoded = sameTrack.encoded;
-			track.length = sameTrack.length;
-		}
-		// If not, search track on YouTube
-		if (!track.encoded && track.sourceName === "spotify") {
-			const youtubeVideo = await this.node.rest.findTrackYoutube(track);
-			if (youtubeVideo) {
-				track.encoded = youtubeVideo.encoded;
-				track.length = youtubeVideo.length;
+		if (track.sourceName === "yandexMusic") {
+			if (Date.now() - (track.urlTimestamp || 0) > 30 * 60_000) {
+				track.urlTimestamp = Date.now();
+
+				const downloadInfo = await this.node.manager.fetchYandexMusic(`/tracks/${track.id}/download-info`);
+				const [{ downloadInfoUrl }] = downloadInfo.result
+					.filter(({ codec }) => codec === "mp3")
+					.sort((a, b) => b.bitrateInKbps - a.bitrateInKbps);
+				const $ = await fetch(downloadInfoUrl)
+					.then((data) => data.text())
+					.then((text) => cheerio.load(text, { xmlMode: true }));
+
+				const host = $("host").text();
+				const path = $("path").text();
+				const ts = $("ts").text();
+				const s = $("s").text();
+
+				const sign = crypto
+					.createHash("md5")
+					.update(`XGRlBW9FXlekgbPrRHuSiA${path.slice(1)}${s}`)
+					.digest("hex");
+
+				const loadedTrack = await this.node.rest.resolve(`https://${host}/get-mp3/${sign}/${ts}${path}`);
+				track.encoded = loadedTrack.data.encoded;
+				track.length = loadedTrack.data.length;
+			}
+		} else {
+			// Trying to find the same track in the queue
+			// If found, set encoded and length props to current
+			const sameTrack = this.queue.find((queueTrack) => queueTrack.id === track.id);
+			if (sameTrack) {
+				track.encoded = sameTrack.encoded;
+				track.length = sameTrack.length;
+			}
+			// If not, search track on YouTube
+			if (!track.encoded && track.sourceName === "spotify") {
+				const youtubeVideo = await this.node.rest.findTrackYoutube(track);
+				if (youtubeVideo) {
+					track.encoded = youtubeVideo.encoded;
+					track.length = youtubeVideo.length;
+				}
 			}
 		}
 
@@ -344,7 +383,7 @@ class Player extends EventEmitter {
 		if (queuePosition) this.queue.position = queuePosition;
 		if (textChannel) this.textChannel = textChannel;
 		if (requestedBy) track.requestedBy = requestedBy;
-		if (fetchLyrics && track.sourceName !== "youtube") track.fetchLyrics();
+		if (fetchLyrics) track.fetchLyrics();
 
 		if (force || !this.playing) {
 			await this.node.rest.updatePlayer({
@@ -614,6 +653,7 @@ class Track {
 	}
 
 	async fetchLyrics(force = false) {
+		if (this.sourceName === "youtube") return null;
 		if (this.lyrics && !force) return this.lyrics;
 
 		const lyrics = await this.manager.fetchLyrics(
@@ -762,6 +802,22 @@ class Rest {
 						.filter((track) => track?.type === "track" && track.name)
 						.map((track) => this.node.manager.resolveSpotifyTrack(track)),
 				},
+			};
+		}
+
+		if (YANDEXMUSIC_TRACK_REGEX.test(query)) {
+			const trackId = query.match(YANDEXMUSIC_TRACK_REGEX).groups.id;
+			const response = await this.node.manager.fetchYandexMusic(`/tracks/${trackId}`);
+
+			if (response.error || !response.result.length || response.result[0].error) {
+				return { loadType: LoadType.EMPTY, data: null };
+			}
+
+			const [yandexMusicTrack] = response.result;
+
+			return {
+				loadType: LoadType.TRACK,
+				data: this.node.manager.resolveYandexMusicTrack(yandexMusicTrack),
 			};
 		}
 
@@ -1492,6 +1548,39 @@ class Manager extends EventEmitter {
 			length: spotifyTrack.duration_ms,
 			artworkUrl: spotifyTrack.album.images[0].url,
 			sourceName: "spotify",
+		});
+	}
+
+	fetchYandexMusic(endpoint, fetchOptions = {}) {
+		return fetch(
+			`https://api.music.yandex.net${endpoint}`,
+			_.merge(
+				{
+					headers: {
+						Authorization: `OAuth ${process.env.YandexMusicKey}`,
+					},
+				},
+				fetchOptions,
+			),
+		).then((data) => data.json());
+	}
+
+	resolveYandexMusicTrack(yandexMusicTrack) {
+		return new Track(this, {
+			id: yandexMusicTrack.id,
+			title: yandexMusicTrack.title,
+			isSeekable: false,
+			artists: yandexMusicTrack.artists.map((artist) => {
+				return {
+					name: artist.name,
+					url: `https://music.yandex.com/artist/${artist.id}`,
+					image: `https://${artist.cover.uri.replace("%%", "1000x1000")}`,
+				};
+			}),
+			url: `https://music.yandex.com/album/${yandexMusicTrack.albums[0].id}/track/${yandexMusicTrack.id}`,
+			length: yandexMusicTrack.durationMs,
+			artworkUrl: `https://${(yandexMusicTrack.coverUri || yandexMusicTrack.ogImage).replace("%%", "1000x1000")}`,
+			sourceName: "yandexMusic",
 		});
 	}
 
