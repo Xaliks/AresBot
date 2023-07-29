@@ -29,7 +29,7 @@ module.exports.run = async (interaction) => {
 		return bot.functions.error(interaction, "Сейчас нет доступных сервисов для проигрывания музыки!", { command: this });
 	}
 
-	const result = await node.rest.searchTrack(query);
+	const result = await node.rest.searchTrack(query, ["ymsearch", "spsearch", "ytsearch"]);
 	if (result.loadType === LoadType.EMPTY) {
 		return bot.functions.error(interaction, "По вашему запросу ничего не найдено!", { command: this });
 	}
@@ -106,7 +106,6 @@ module.exports.run = async (interaction) => {
 
 	return player.playTrack({
 		track,
-		queuePosition: 1,
 		filters: { volume: 0.3 },
 		textChannel: interaction.channel,
 		requestedBy: interaction.user,

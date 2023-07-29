@@ -319,7 +319,7 @@ class Player extends EventEmitter {
 	async playTrack({
 		track,
 		addToQueue = true,
-		queuePosition,
+		queuePosition = this.queue.position || 1,
 		paused = this.paused,
 		position = 0,
 		endTime,
@@ -342,9 +342,31 @@ class Player extends EventEmitter {
 			track.encoded = sameTrack.encoded;
 			track.length = sameTrack.length;
 		}
-		if (track.sourceName === "yandexMusic") {
-			if (Date.now() - (track.urlTimestamp || 0) > 30 * 60_000) {
-				track.urlTimestamp = Date.now();
+
+		if (track.sourceName === "spotify") {
+			if (!track.encoded) {
+				// Trying to find this track in yandex music
+				// If not found, trying to find on youtube
+				const yandexMusicTrack = await this.node.rest.searchTrack(
+					`${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
+					["ymsearch"],
+				);
+				if (yandexMusicTrack.loadType === LoadType.SEARCH) {
+					track.yandexMusicUrlTimestamp = 0;
+					track.id = yandexMusicTrack.data[0].id;
+				} else {
+					const youtubeVideo = await this.node.rest.findTrackYoutube(track);
+					if (youtubeVideo) {
+						track.encoded = youtubeVideo.encoded;
+						track.length = youtubeVideo.length;
+					}
+				}
+			}
+		}
+
+		if (track.sourceName === "yandexMusic" || "yandexMusicUrlTimestamp" in track) {
+			if (Date.now() - (track.yandexMusicUrlTimestamp || 0) > 30 * 60_000) {
+				track.yandexMusicUrlTimestamp = Date.now();
 
 				const downloadInfo = await this.node.manager.fetchYandexMusic(`/tracks/${track.id}/download-info`);
 				const [{ downloadInfoUrl }] = downloadInfo.result
@@ -365,17 +387,9 @@ class Player extends EventEmitter {
 					.digest("hex");
 
 				const loadedTrack = await this.node.rest.resolve(`https://${host}/get-mp3/${sign}/${ts}${path}`);
+
 				track.encoded = loadedTrack.data.encoded;
 				track.length = loadedTrack.data.length;
-			}
-		}
-		if (track.sourceName === "spotify") {
-			if (!track.encoded) {
-				const youtubeVideo = await this.node.rest.findTrackYoutube(track);
-				if (youtubeVideo) {
-					track.encoded = youtubeVideo.encoded;
-					track.length = youtubeVideo.length;
-				}
 			}
 		}
 
@@ -728,7 +742,13 @@ class Rest {
 		return this.node.sessionId;
 	}
 
-	async searchTrack(query) {
+	/**
+	 * Search track by query
+	 * @param {String} query Query
+	 * @param {Array<String>} searchServices Array with search services. Available: "ytsearch", "spsearch", "ymsearch"
+	 * @returns
+	 */
+	async searchTrack(query, searchServices = ["ytsearch"]) {
 		if (SPOTIFY_TRACK_REGEX.test(query)) {
 			const trackId = query.match(SPOTIFY_TRACK_REGEX).groups.id;
 			const spotifyTrack = await this.node.manager.fetchSpotify(`/tracks/${trackId}`);
@@ -780,7 +800,7 @@ class Rest {
 				return { loadType: LoadType.EMPTY, data: null };
 			}
 
-			const tracks = spotifyPlaylist.tracks.items;
+			const tracks = spotifyPlaylist.tracks.items.map(({ track }) => track);
 
 			let nextPageURL = spotifyPlaylist.tracks.next;
 			while (nextPageURL) {
@@ -824,26 +844,33 @@ class Rest {
 		const firstTryLoad = await this.resolve(query);
 		if (firstTryLoad.loadType !== LoadType.EMPTY) return firstTryLoad;
 
-		const yandexMusicSongs = await this.node.manager.fetchYandexMusic(
-			`/search?text=${encodeURIComponent(query)}&type=track&page=0`,
-		);
-		if (yandexMusicSongs.result?.tracks?.results?.length) {
-			return {
-				loadType: LoadType.SEARCH,
-				data: yandexMusicSongs.result.tracks.results.map((track) => this.node.manager.resolveYandexMusicTrack(track)),
-			};
+		for (const service of searchServices) {
+			if (service === "ymsearch") {
+				const yandexMusicSongs = await this.node.manager.fetchYandexMusic(
+					`/search?text=${encodeURIComponent(query)}&type=track&page=0`,
+				);
+				if (yandexMusicSongs.result?.tracks?.results?.length) {
+					return {
+						loadType: LoadType.SEARCH,
+						data: yandexMusicSongs.result.tracks.results.map((track) => this.node.manager.resolveYandexMusicTrack(track)),
+					};
+				}
+			}
+			if (service === "spsearch") {
+				const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track`);
+				if (spotifySongs.tracks?.total) {
+					return {
+						loadType: LoadType.SEARCH,
+						data: spotifySongs.tracks.items.map((track) => this.node.manager.resolveSpotifyTrack(track)),
+					};
+				}
+			}
+			if (service === "ytsearch") {
+				return this.resolve(`ytsearch:${query}`);
+			}
 		}
 
-		// [TODO]: Сделать выбор сервиса поиска
-		// const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track`);
-		// if (spotifySongs.tracks?.total) {
-		// 	return {
-		// 		loadType: LoadType.SEARCH,
-		// 		data: spotifySongs.tracks.items.map((track) => this.node.manager.resolveSpotifyTrack(track)),
-		// 	};
-		// }
-
-		return this.resolve(`ytsearch:${query}`);
+		return { loadType: LoadType.EMPTY, data: null };
 	}
 
 	async findTrackYoutube(track) {
@@ -1585,7 +1612,7 @@ class Manager extends EventEmitter {
 				return {
 					name: artist.name,
 					url: `https://music.yandex.com/artist/${artist.id}`,
-					image: `https://${artist.cover.uri.replace("%%", "1000x1000")}`,
+					image: artist.cover ? `https://${artist.cover.uri.replace("%%", "1000x1000")}` : null,
 				};
 			}),
 			url: `https://music.yandex.com/album/${yandexMusicTrack.albums[0].id}/track/${yandexMusicTrack.id}`,

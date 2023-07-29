@@ -128,7 +128,7 @@ module.exports = async (interaction) => {
 		const playTrackOptions = {
 			addToQueue: false,
 			force: true,
-			fetchLyrics: false,
+			fetchLyrics: true,
 		};
 
 		if (interactionId === "previous") {
@@ -140,8 +140,8 @@ module.exports = async (interaction) => {
 			playTrackOptions.queuePosition = player.queue.position + 1;
 		}
 
+		player.playTrack(playTrackOptions);
 		interaction.message.delete().catch(_.noop);
-		await player.playTrack(playTrackOptions);
 
 		return interaction.deferUpdate();
 	}
