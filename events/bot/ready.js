@@ -24,15 +24,15 @@ module.exports = async (client, isReload = false) => {
 
 		bot.musicManager.init(client, bot.config.lavalinkNodes);
 
-		await update(guild);
+		update(guild);
 	} else loadEvents();
 
 	Logger.log("Bot", `${client.user.username} запущен!`);
 };
 
-async function update(guild) {
+function update(guild) {
 	removePunishments();
-	await updateOrders(guild);
+	updateOrders(guild);
 
 	return setTimeout(() => update(guild), bot.config.BotUpdateCooldown);
 }
