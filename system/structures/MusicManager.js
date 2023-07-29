@@ -333,8 +333,15 @@ class Player extends EventEmitter {
 		this.paused = paused;
 		this.position = position;
 		this.volume = volume;
-		this.filters = { ...this.filters, ...filters };
+		_.merge(this.filters, filters);
 
+		// Trying to find the same track in the queue
+		// If found, set encoded and length props to current
+		const sameTrack = this.queue.find((queueTrack) => queueTrack.id === track.id);
+		if (sameTrack) {
+			track.encoded = sameTrack.encoded;
+			track.length = sameTrack.length;
+		}
 		if (track.sourceName === "yandexMusic") {
 			if (Date.now() - (track.urlTimestamp || 0) > 30 * 60_000) {
 				track.urlTimestamp = Date.now();
@@ -361,16 +368,9 @@ class Player extends EventEmitter {
 				track.encoded = loadedTrack.data.encoded;
 				track.length = loadedTrack.data.length;
 			}
-		} else {
-			// Trying to find the same track in the queue
-			// If found, set encoded and length props to current
-			const sameTrack = this.queue.find((queueTrack) => queueTrack.id === track.id);
-			if (sameTrack) {
-				track.encoded = sameTrack.encoded;
-				track.length = sameTrack.length;
-			}
-			// If not, search track on YouTube
-			if (!track.encoded && track.sourceName === "spotify") {
+		}
+		if (track.sourceName === "spotify") {
+			if (!track.encoded) {
 				const youtubeVideo = await this.node.rest.findTrackYoutube(track);
 				if (youtubeVideo) {
 					track.encoded = youtubeVideo.encoded;
@@ -395,7 +395,7 @@ class Player extends EventEmitter {
 					position,
 					endTime: endTime || track.length,
 					volume,
-					filters,
+					filters: this.filters,
 				},
 			});
 		}
@@ -824,13 +824,24 @@ class Rest {
 		const firstTryLoad = await this.resolve(query);
 		if (firstTryLoad.loadType !== LoadType.EMPTY) return firstTryLoad;
 
-		const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track&limit=1`);
-		if (spotifySongs.tracks?.total) {
+		const yandexMusicSongs = await this.node.manager.fetchYandexMusic(
+			`/search?text=${encodeURIComponent(query)}&type=track&page=0`,
+		);
+		if (yandexMusicSongs.result?.tracks?.results?.length) {
 			return {
 				loadType: LoadType.SEARCH,
-				data: spotifySongs.tracks.items.map((track) => this.node.manager.resolveSpotifyTrack(track)),
+				data: yandexMusicSongs.result.tracks.results.map((track) => this.node.manager.resolveYandexMusicTrack(track)),
 			};
 		}
+
+		// [TODO]: Сделать выбор сервиса поиска
+		// const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track`);
+		// if (spotifySongs.tracks?.total) {
+		// 	return {
+		// 		loadType: LoadType.SEARCH,
+		// 		data: spotifySongs.tracks.items.map((track) => this.node.manager.resolveSpotifyTrack(track)),
+		// 	};
+		// }
 
 		return this.resolve(`ytsearch:${query}`);
 	}
