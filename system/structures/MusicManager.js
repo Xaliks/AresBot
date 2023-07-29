@@ -705,7 +705,18 @@ class Rest {
 			const albumId = query.match(SPOTIFY_ALBUM_REGEX).groups.id;
 			const spotifyAlbum = await this.node.manager.fetchSpotify(`/albums/${albumId}`);
 
-			if (spotifyAlbum.error) return { loadType: LoadType.EMPTY, data: null };
+			if (spotifyAlbum.error || !spotifyAlbum.tracks.total) return { loadType: LoadType.EMPTY, data: null };
+
+			const tracks = spotifyAlbum.tracks.items;
+
+			let nextPageURL = spotifyAlbum.tracks.next;
+			while (nextPageURL) {
+				const nextTracks = await this.node.manager.fetchSpotify(nextPageURL.slice("https://api.spotify.com/v1".length));
+
+				tracks.push(...nextTracks.items.map(({ track }) => track));
+
+				nextPageURL = nextTracks.next;
+			}
 
 			return {
 				loadType: LoadType.PLAYLIST,
@@ -714,9 +725,9 @@ class Rest {
 						name: spotifyAlbum.name,
 						url: spotifyAlbum.external_urls.spotify,
 					},
-					tracks: spotifyAlbum.tracks.items.map((track) =>
-						this.node.manager.resolveSpotifyTrack({ album: spotifyAlbum, ...track }),
-					),
+					tracks: tracks
+						.filter((track) => track?.type === "track" && track.name)
+						.map((track) => this.node.manager.resolveSpotifyTrack({ album: spotifyAlbum, ...track })),
 				},
 			};
 		}
@@ -725,7 +736,20 @@ class Rest {
 			const playlistId = query.match(SPOTIFY_PLAYLIST_REGEX).groups.id;
 			const spotifyPlaylist = await this.node.manager.fetchSpotify(`/playlists/${playlistId}`);
 
-			if (spotifyPlaylist.error) return { loadType: LoadType.EMPTY, data: null };
+			if (spotifyPlaylist.error || !spotifyPlaylist.public) {
+				return { loadType: LoadType.EMPTY, data: null };
+			}
+
+			const tracks = spotifyPlaylist.tracks.items;
+
+			let nextPageURL = spotifyPlaylist.tracks.next;
+			while (nextPageURL) {
+				const nextTracks = await this.node.manager.fetchSpotify(nextPageURL.slice("https://api.spotify.com/v1".length));
+
+				tracks.push(...nextTracks.items.map(({ track }) => track));
+
+				nextPageURL = nextTracks.next;
+			}
 
 			return {
 				loadType: LoadType.PLAYLIST,
@@ -734,7 +758,9 @@ class Rest {
 						name: spotifyPlaylist.name,
 						url: spotifyPlaylist.external_urls.spotify,
 					},
-					tracks: spotifyPlaylist.tracks.items.map(({ track }) => this.node.manager.resolveSpotifyTrack(track)),
+					tracks: tracks
+						.filter((track) => track?.type === "track" && track.name)
+						.map((track) => this.node.manager.resolveSpotifyTrack(track)),
 				},
 			};
 		}

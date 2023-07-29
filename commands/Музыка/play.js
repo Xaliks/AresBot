@@ -71,6 +71,15 @@ module.exports.run = async (interaction) => {
 			);
 		}
 	} else {
+		if (!result.data.tracks.length) {
+			return bot.functions.error(
+				interaction,
+				`Плейлист [\`${result.data.info.name.replace(/`/g, "'") || "БЕЗ НАЗВАНИЯ"}\`](<${
+					result.data.info.url
+				}>) не содержит в себе треков!`,
+			);
+		}
+
 		const tracks = result.data.tracks.map((track) => {
 			track.requestedBy = interaction.user;
 			player.queue.add(track);
@@ -82,7 +91,7 @@ module.exports.run = async (interaction) => {
 
 		bot.functions.success(
 			interaction,
-			`Плейлист [\`${result.data.info.name.replace(/`/g, "'")}\`](<${result.data.info.url}>) с **${
+			`Плейлист [\`${result.data.info.name.replace(/`/g, "'") || "БЕЗ НАЗВАНИЯ"}\`](<${result.data.info.url}>) с **${
 				tracks.length
 			}** ${bot.functions.plural(
 				tracks.length,
