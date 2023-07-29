@@ -324,13 +324,19 @@ class Player extends EventEmitter {
 		this.volume = volume;
 		this.filters = { ...this.filters, ...filters };
 
-		if (!track.encoded) {
-			if (track.sourceName === "spotify") {
-				const youtubeVideo = await this.node.rest.findTrackYoutube(track);
-				if (youtubeVideo) {
-					track.encoded = youtubeVideo.encoded;
-					track.length = youtubeVideo.length;
-				}
+		// Trying to find the same track in the queue
+		// If found, set encoded and length props to current
+		const sameTrack = this.queue.find((queueTrack) => queueTrack.id === track.id);
+		if (sameTrack) {
+			track.encoded = sameTrack.encoded;
+			track.length = sameTrack.length;
+		}
+		// If not, search track on YouTube
+		if (!track.encoded && track.sourceName === "spotify") {
+			const youtubeVideo = await this.node.rest.findTrackYoutube(track);
+			if (youtubeVideo) {
+				track.encoded = youtubeVideo.encoded;
+				track.length = youtubeVideo.length;
 			}
 		}
 
