@@ -13,7 +13,7 @@ module.exports = (player, track) => {
 		})
 		.setTitle(escapeMarkdown(track.title))
 		.setURL(track.url)
-		.setThumbnail(track.artworkUrl)
+		.setThumbnail(track.image)
 		.addFields(
 			{
 				name: "Длительность",

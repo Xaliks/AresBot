@@ -632,7 +632,7 @@ class Track {
 		this.position = 0;
 		this.title = "Неизвестный трек";
 		this.url = null;
-		this.artworkUrl = null;
+		this.image = null;
 		this.sourceName = null;
 		this.lyrics = null;
 
@@ -645,6 +645,7 @@ class Track {
 		if (!this.id && "identifier" in data) data.id = data.identifier;
 		if (!this.artists.length && "author" in data) data.artists = [{ name: data.author, url: null, image: null }];
 		if (!this.url && "uri" in data) data.url = data.uri;
+		if (!this.image && "artworkUrl" in data) data.image = data.artworkUrl;
 
 		for (const key in data) if (key in this) this[key] = data[key];
 
@@ -672,10 +673,32 @@ class Track {
 	}
 
 	async fetchLyrics(force = false) {
-		if (this.sourceName !== "youtube" && !this.isStream && (!this.lyrics || force)) {
-			this.lyrics = await this.manager.fetchLyrics(
-				`${this.artists.map((artist) => artist.name).join(", ")} - ${this.title}`,
-			);
+		if (this.sourceName === "youtube" || this.isStream) return null;
+
+		if (!this.lyrics || force) {
+			if (this.sourceName === "yandexMusic") {
+				const lyrics = await this.manager.fetchYandexMusic(`/tracks/${this.id}/supplement`);
+				if (lyrics.result?.lyrics?.fullLyrics) {
+					this.lyrics = {
+						sourceName: "yandexMusic",
+						url: this.url,
+						artist: {
+							name: this.artists.map((artist) => artist.name).join(", "),
+							url: this.artists[0].url,
+							image: this.artists[0].image,
+						},
+						title: this.title,
+						image: this.image,
+						lyrics: lyrics.result?.lyrics?.fullLyrics.trim(),
+					};
+				}
+			}
+
+			if (!this.lyrics) {
+				this.lyrics = await this.manager.fetchLyrics(
+					`${this.artists.map((artist) => artist.name).join(", ")} - ${this.title}`,
+				);
+			}
 		}
 
 		return this.lyrics;
@@ -1619,7 +1642,7 @@ class Manager extends EventEmitter {
 			}),
 			url: spotifyTrack.external_urls.spotify,
 			length: spotifyTrack.duration_ms,
-			artworkUrl: spotifyTrack.album.images[0].url,
+			image: spotifyTrack.album.images[0].url,
 			sourceName: "spotify",
 		});
 	}
@@ -1652,7 +1675,7 @@ class Manager extends EventEmitter {
 			}),
 			url: `https://music.yandex.com/album/${yandexMusicTrack.albums[0].id}/track/${yandexMusicTrack.id}`,
 			length: yandexMusicTrack.durationMs,
-			artworkUrl: `https://${(yandexMusicTrack.coverUri || yandexMusicTrack.ogImage).replace("%%", "1000x1000")}`,
+			image: `https://${(yandexMusicTrack.coverUri || yandexMusicTrack.ogImage).replace("%%", "1000x1000")}`,
 			sourceName: "yandexMusic",
 		});
 	}

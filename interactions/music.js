@@ -17,6 +17,10 @@ module.exports = async (interaction) => {
 				name: "Genius",
 				icon: "https://i.xaliks.dev/rTQoD2Jj.png",
 			},
+			yandexMusic: {
+				name: "Яндекс Музыка",
+				icon: "https://i.xaliks.dev/0aQpg1oQ.png",
+			},
 		}[lyricsData.sourceName];
 		const lyrics = _.chunk(lyricsData.lyrics.split("\n"), 25).map((chunk) => chunk.join("\n"));
 

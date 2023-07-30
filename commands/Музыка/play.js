@@ -59,7 +59,7 @@ module.exports.run = async (interaction) => {
 			bot.functions.success(
 				interaction,
 				`Эфир [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) был добавлен в очередь!`,
-				{ embedOptions: { thumbnail: { url: result.data.info.image } } },
+				{ embedOptions: { thumbnail: { url: track.image } } },
 			);
 		} else {
 			bot.functions.success(
@@ -68,7 +68,7 @@ module.exports.run = async (interaction) => {
 					track.length,
 					false,
 				)}]** был добавлен в очередь!`,
-				{ embedOptions: { thumbnail: { url: result.data.info.image } } },
+				{ embedOptions: { thumbnail: { url: track.image } } },
 			);
 		}
 	} else {
