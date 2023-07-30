@@ -45,6 +45,13 @@ const TrackEndReason = {
 	LOAD_FAILED: "loadFailed",
 };
 
+const SearchServices = {
+	yandexMusic: "ymsearch",
+	spotify: "spsearch",
+	youtube: "ytsearch",
+	// soundCloud: "scsearch"
+};
+
 const ManagerDefaultOptions = {
 	resume: false,
 	resumeTimeout: 30,
@@ -349,7 +356,7 @@ class Player extends EventEmitter {
 				// If not found, trying to find on youtube
 				const yandexMusicTrack = await this.node.rest.searchTrack(
 					`${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
-					["ymsearch"],
+					[SearchServices.yandexMusic],
 				);
 				if (yandexMusicTrack.loadType === LoadType.SEARCH) {
 					track.yandexMusicUrlTimestamp = 0;
@@ -667,16 +674,13 @@ class Track {
 	}
 
 	async fetchLyrics(force = false) {
-		if (this.sourceName === "youtube") return null;
-		if (this.lyrics && !force) return this.lyrics;
+		if (this.sourceName !== "youtube" && (!this.lyrics || force)) {
+			this.lyrics = await this.manager.fetchLyrics(
+				`${this.artists.map((artist) => artist.name).join(", ")} - ${this.title}`,
+			);
+		}
 
-		const lyrics = await this.manager.fetchLyrics(
-			`${this.title} by ${this.artists.map((artist) => artist.name).join(" & ")}`,
-			this.title,
-		);
-		this.lyrics = lyrics;
-
-		return lyrics;
+		return this.lyrics;
 	}
 }
 
@@ -728,7 +732,7 @@ class Rest {
 	 * @param options The options to initialize this rest class
 	 * @param options.name Name of this node
 	 * @param options.url URL of Lavalink
-	 * @param options.auth Credentials to access Lavalnk
+	 * @param options.auth Credentials to access Lavalink
 	 * @param options.secure Weather to use secure protocols or not
 	 */
 	constructor(node, options) {
@@ -746,9 +750,9 @@ class Rest {
 	 * Search track by query
 	 * @param {String} query Query
 	 * @param {Array<String>} searchServices Array with search services. Available: "ytsearch", "spsearch", "ymsearch"
-	 * @returns
+	 * @returns {Object}
 	 */
-	async searchTrack(query, searchServices = ["ytsearch"]) {
+	async searchTrack(query, searchServices = [SearchServices.youtube]) {
 		if (SPOTIFY_TRACK_REGEX.test(query)) {
 			const trackId = query.match(SPOTIFY_TRACK_REGEX).groups.id;
 			const spotifyTrack = await this.node.manager.fetchSpotify(`/tracks/${trackId}`);
@@ -844,8 +848,8 @@ class Rest {
 		const firstTryLoad = await this.resolve(query);
 		if (firstTryLoad.loadType !== LoadType.EMPTY) return firstTryLoad;
 
-		for (const service of searchServices) {
-			if (service === "ymsearch") {
+		for (const service of searchServices.filter((service) => Object.values(SearchServices).includes(service))) {
+			if (service === SearchServices.yandexMusic) {
 				const yandexMusicSongs = await this.node.manager.fetchYandexMusic(
 					`/search?text=${encodeURIComponent(query)}&type=track&page=0`,
 				);
@@ -856,7 +860,7 @@ class Rest {
 					};
 				}
 			}
-			if (service === "spsearch") {
+			if (service === SearchServices.spotify) {
 				const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track`);
 				if (spotifySongs.tracks?.total) {
 					return {
@@ -865,9 +869,9 @@ class Rest {
 					};
 				}
 			}
-			if (service === "ytsearch") {
-				return this.resolve(`ytsearch:${query}`);
-			}
+
+			const otherTracks = await this.resolve(`${service}:${query}`);
+			if (otherTracks.loadType === LoadType.SEARCH) return otherTracks;
 		}
 
 		return { loadType: LoadType.EMPTY, data: null };
@@ -875,7 +879,7 @@ class Rest {
 
 	async findTrackYoutube(track) {
 		const youtubeVideos = await this.resolve(
-			`ytsearch:${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
+			`${SearchServices.youtube}:${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
 		);
 		if (youtubeVideos.loadType !== LoadType.SEARCH) return null;
 
@@ -1094,7 +1098,7 @@ class Node extends EventEmitter {
 	 * @param options Options on creating this node
 	 * @param options.name Name of this node
 	 * @param options.url URL of Lavalink
-	 * @param options.auth Credentials to access Lavalnk
+	 * @param options.auth Credentials to access Lavalink
 	 * @param options.secure Whether to use secure protocols or not
 	 */
 	constructor(manager, options) {
@@ -1423,7 +1427,7 @@ class Manager extends EventEmitter {
 	 * Add a Lavalink node to the pool of available nodes
 	 * @param options.name Name of this node
 	 * @param options.url URL of Lavalink
-	 * @param options.auth Credentials to access Lavalnk
+	 * @param options.auth Credentials to access Lavalink
 	 * @param options.secure Whether to use secure protocols or not
 	 */
 	addNode(options) {
@@ -1499,25 +1503,11 @@ class Manager extends EventEmitter {
 		return player;
 	}
 
-	async fetchLyrics(query, title) {
+	async fetchLyrics(query) {
 		const searchData = await fetch(`https://api.genius.com/search?q=${encodeURIComponent(query)}`, {
 			headers: { Authorization: `Bearer ${process.env.GeniusAccessToken}` },
 		}).then((data) => data.json());
-		const lyricsData = searchData.response?.hits.filter(
-			(hit) =>
-				hit?.result.url.endsWith("-lyrics") &&
-				(!title ||
-					hit.result.full_title
-						.replace(/[\u200B-\u200D\uFEFF]/g, "")
-						.trim()
-						.toLowerCase()
-						.includes(
-							title
-								.replace(/[\u200B-\u200D\uFEFF]/g, "")
-								.trim()
-								.toLowerCase(),
-						)),
-		)[0]?.result;
+		const lyricsData = searchData.response?.hits.filter((hit) => hit?.result.url.endsWith("-lyrics"))[0]?.result;
 
 		if (lyricsData) {
 			const $ = await fetch(lyricsData.url)
@@ -1641,6 +1631,7 @@ module.exports = {
 	OpCode,
 	LoadType,
 	TrackEndReason,
+	SearchServices,
 	Connection,
 	Node,
 	Player,

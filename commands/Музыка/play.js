@@ -1,11 +1,12 @@
 const { SlashCommandBuilder, SlashCommandStringOption } = require("discord.js");
-const { LoadType } = require("../../system/structures/MusicManager");
+const { LoadType, SearchServices } = require("../../system/structures/MusicManager");
 const _ = require("lodash");
 
 module.exports.run = async (interaction) => {
 	await interaction.deferReply();
 
 	const query = interaction.options.getString("запрос");
+	const service = interaction.options.getString("сервис") || SearchServices.yandexMusic;
 
 	if (!interaction.member.voice.channel) {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", { command: this });
@@ -29,7 +30,7 @@ module.exports.run = async (interaction) => {
 		return bot.functions.error(interaction, "Сейчас нет доступных сервисов для проигрывания музыки!", { command: this });
 	}
 
-	const result = await node.rest.searchTrack(query, ["ymsearch", "spsearch", "ytsearch"]);
+	const result = await node.rest.searchTrack(query, [service]);
 	if (result.loadType === LoadType.EMPTY) {
 		return bot.functions.error(interaction, "По вашему запросу ничего не найдено!", { command: this });
 	}
@@ -117,7 +118,19 @@ module.exports.run = async (interaction) => {
 module.exports.command = new SlashCommandBuilder()
 	.setName("play")
 	.setDescription("Играть трек.")
-	.addStringOption(new SlashCommandStringOption().setRequired(true).setName("запрос").setDescription("Поиск трека"));
+	.addStringOption(new SlashCommandStringOption().setRequired(true).setName("запрос").setDescription("Поиск трека."))
+	.addStringOption(
+		new SlashCommandStringOption()
+			.setRequired(false)
+			.setName("сервис")
+			.setDescription("Сервис для поиска трека")
+			.setChoices(
+				{ name: "Yandex Music", name_localizations: { ru: "Яндекс Музыка" }, value: SearchServices.yandexMusic },
+				{ name: "Spotify", value: SearchServices.spotify },
+				{ name: "Youtube", value: SearchServices.youtube },
+				// { name: "SoundCloud", value: SearchServices.soundCloud },
+			),
+	);
 
 module.exports.help = {
 	name: this.command.name,
