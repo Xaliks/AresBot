@@ -59,16 +59,16 @@ module.exports.run = async (interaction) => {
 			bot.functions.success(
 				interaction,
 				`Эфир [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) был добавлен в очередь!`,
+				{ embedOptions: { thumbnail: { url: result.data.info.image } } },
 			);
 		} else {
-			track.fetchLyrics();
-
 			bot.functions.success(
 				interaction,
 				`Трек [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) **[${bot.functions.humanizeTime(
 					track.length,
 					false,
 				)}]** был добавлен в очередь!`,
+				{ embedOptions: { thumbnail: { url: result.data.info.image } } },
 			);
 		}
 	} else {
@@ -88,7 +88,6 @@ module.exports.run = async (interaction) => {
 		});
 
 		[track] = tracks;
-		track.fetchLyrics();
 
 		bot.functions.success(
 			interaction,
@@ -102,6 +101,7 @@ module.exports.run = async (interaction) => {
 				tracks.filter((track) => !track.isStream).reduce((length, track) => track.length + length, 0),
 				false,
 			)}]** был добавлен в очередь!`,
+			{ embedOptions: { thumbnail: { url: result.data.info.image } } },
 		);
 	}
 
@@ -111,7 +111,7 @@ module.exports.run = async (interaction) => {
 		textChannel: interaction.channel,
 		requestedBy: interaction.user,
 		addToQueue: result.loadType !== LoadType.PLAYLIST,
-		fetchLyrics: false,
+		fetchLyrics: true,
 	});
 };
 

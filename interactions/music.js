@@ -21,8 +21,8 @@ module.exports = async (interaction) => {
 		const lyrics = _.chunk(lyricsData.lyrics.split("\n"), 25).map((chunk) => chunk.join("\n"));
 
 		const embed = new Embed()
-			.setAuthor({ name: lyricsData.artist.name, iconURL: lyricsData.artist.imageUrl, url: lyricsData.artist.url })
-			.setThumbnail(lyricsData.imageUrl)
+			.setAuthor({ name: lyricsData.artist.name, iconURL: lyricsData.artist.image, url: lyricsData.artist.url })
+			.setThumbnail(lyricsData.image)
 			.setTitle(escapeMarkdown(lyricsData.title))
 			.setURL(lyricsData.url)
 			.setDescription(escapeMarkdown(lyrics[0]))

@@ -674,7 +674,7 @@ class Track {
 	}
 
 	async fetchLyrics(force = false) {
-		if (this.sourceName !== "youtube" && (!this.lyrics || force)) {
+		if (this.sourceName !== "youtube" && !this.isStream && (!this.lyrics || force)) {
 			this.lyrics = await this.manager.fetchLyrics(
 				`${this.artists.map((artist) => artist.name).join(", ")} - ${this.title}`,
 			);
@@ -788,6 +788,7 @@ class Rest {
 					info: {
 						name: spotifyAlbum.name,
 						url: spotifyAlbum.external_urls.spotify,
+						image: spotifyAlbum.images[0].url,
 					},
 					tracks: tracks
 						.filter((track) => track?.type === "track" && track.name)
@@ -821,6 +822,7 @@ class Rest {
 					info: {
 						name: spotifyPlaylist.name,
 						url: spotifyPlaylist.external_urls.spotify,
+						image: spotifyPlaylist.images[0].url,
 					},
 					tracks: tracks
 						.filter((track) => track?.type === "track" && track.name)
@@ -831,17 +833,38 @@ class Rest {
 
 		if (YANDEXMUSIC_TRACK_REGEX.test(query)) {
 			const trackId = query.match(YANDEXMUSIC_TRACK_REGEX).groups.id;
-			const response = await this.node.manager.fetchYandexMusic(`/tracks/${trackId}`);
+			const yandexMusicTrack = await this.node.manager.fetchYandexMusic(`/tracks/${trackId}`);
 
-			if (response.error || !response.result.length || response.result[0].error) {
+			if (yandexMusicTrack.error || !yandexMusicTrack.result.length || yandexMusicTrack.result[0].error) {
 				return { loadType: LoadType.EMPTY, data: null };
 			}
 
-			const [yandexMusicTrack] = response.result;
-
 			return {
 				loadType: LoadType.TRACK,
-				data: this.node.manager.resolveYandexMusicTrack(yandexMusicTrack),
+				data: this.node.manager.resolveYandexMusicTrack(yandexMusicTrack.result[0]),
+			};
+		}
+
+		if (YANDEXMUSIC_ALBUM_REGEX.test(query)) {
+			const albumId = query.match(YANDEXMUSIC_ALBUM_REGEX).groups.id;
+			const yandexMusicAlbum = await this.node.manager.fetchYandexMusic(`/albums/${albumId}/with-tracks`);
+
+			if (yandexMusicAlbum.error || !yandexMusicAlbum.result.volumes.flat().length) {
+				return { loadType: LoadType.EMPTY, data: null };
+			}
+
+			const tracks = yandexMusicAlbum.result.volumes.flat();
+
+			return {
+				loadType: LoadType.PLAYLIST,
+				data: {
+					info: {
+						name: yandexMusicAlbum.title,
+						url: `https://music.yandex.com/album/${yandexMusicAlbum.id}`,
+						image: `https://${(yandexMusicAlbum.coverUri || yandexMusicAlbum.ogImage).replace("%%", "1000x1000")}`,
+					},
+					tracks: tracks.map((track) => this.node.manager.resolveYandexMusicTrack(track)),
+				},
 			};
 		}
 
@@ -911,7 +934,7 @@ class Rest {
 		if (data.loadType === LoadType.SEARCH) {
 			data.data = data.data.map((track) => new Track(this.node.manager, track));
 		} else if (data.loadType === LoadType.PLAYLIST) {
-			data.data.info.url = identifier;
+			data.data.info.url ||= identifier;
 			data.data.tracks = data.data.tracks.map((track) => new Track(this.node.manager, track));
 		} else if (data.loadType === LoadType.TRACK) {
 			data.data = new Track(this.node.manager, data.data);
@@ -1520,10 +1543,10 @@ class Manager extends EventEmitter {
 				artist: {
 					name: lyricsData.primary_artist.name,
 					url: lyricsData.primary_artist.url,
-					imageUrl: lyricsData.primary_artist.image_url,
+					image: lyricsData.primary_artist.image_url,
 				},
 				title: lyricsData.title.replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
-				imageUrl: lyricsData.header_image_url,
+				image: lyricsData.header_image_url,
 				lyrics: $("[data-lyrics-container=true]").find("br").replaceWith("\n").end().text().trim(),
 			};
 		}
