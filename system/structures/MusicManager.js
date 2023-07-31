@@ -359,6 +359,8 @@ class Player extends EventEmitter {
 				if (yandexMusicTrack.loadType === LoadType.SEARCH) {
 					track.yandexMusicUrlTimestamp = 0;
 					track.id = yandexMusicTrack.data[0].id;
+					track.length = yandexMusicTrack.data[0].length;
+					if (fetchLyrics) track.fetchLyrics({ sourceName: "yandexMusic" });
 				} else {
 					const youtubeVideo = await this.node.rest.findTrackYoutube(track);
 					if (youtubeVideo) {
@@ -394,7 +396,6 @@ class Player extends EventEmitter {
 				const loadedTrack = await this.node.rest.resolve(`https://${host}/get-mp3/${sign}/${ts}${path}`);
 
 				track.encoded = loadedTrack.data.encoded;
-				track.length = loadedTrack.data.length;
 			}
 		}
 
@@ -672,30 +673,14 @@ class Track {
 		};
 	}
 
-	async fetchLyrics(force = false) {
+	async fetchLyrics({ force, sourceName = this.sourceName } = {}) {
 		if (this.sourceName === "youtube" || this.isStream) return null;
 
 		if (!this.lyrics || force) {
-			if (this.sourceName === "yandexMusic") {
-				const lyrics = await this.manager.fetchYandexMusic(`/tracks/${this.id}/supplement`);
-				if (lyrics.result?.lyrics?.fullLyrics) {
-					this.lyrics = {
-						sourceName: "yandexMusic",
-						url: this.url,
-						artist: {
-							name: this.artists.map((artist) => artist.name).join(", "),
-							url: this.artists[0].url,
-							image: this.artists[0].image,
-						},
-						title: this.title,
-						image: this.image,
-						lyrics: lyrics.result?.lyrics?.fullLyrics.trim(),
-					};
-				}
-			}
+			if (sourceName === "yandexMusic") this.lyrics = await this.manager._fetchYandexMusicLyrics(this.id);
 
 			if (!this.lyrics) {
-				this.lyrics = await this.manager.fetchLyrics(
+				this.lyrics = await this.manager._fetchGeniusLyrics(
 					`${this.artists.map((artist) => artist.name).join(", ")} - ${this.title}`,
 				);
 			}
@@ -1595,6 +1580,22 @@ class Manager extends EventEmitter {
 	}
 
 	async fetchLyrics(query) {
+		return this._fetchGeniusLyrics(query);
+	}
+
+	async _fetchYandexMusicLyrics(trackId) {
+		const lyrics = await this.fetchYandexMusic(`/tracks/${trackId}/supplement`);
+		if (lyrics.result?.lyrics?.fullLyrics) {
+			return {
+				sourceName: "yandexMusic",
+				lyrics: lyrics.result?.lyrics?.fullLyrics.trim(),
+			};
+		}
+
+		return null;
+	}
+
+	async _fetchGeniusLyrics(query) {
 		const searchData = await fetch(`https://api.genius.com/search?q=${encodeURIComponent(query)}`, {
 			headers: { Authorization: `Bearer ${process.env.GeniusAccessToken}` },
 		}).then((data) => data.json());
