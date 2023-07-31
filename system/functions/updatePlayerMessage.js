@@ -62,7 +62,7 @@ module.exports = (player, track) => {
 					.setEmoji("<:trackPrevious:1132326581596074106>"),
 				new ButtonBuilder()
 					.setCustomId("music:pause")
-					.setStyle(ButtonStyle.Secondary)
+					.setStyle(player.paused ? ButtonStyle.Primary : ButtonStyle.Secondary)
 					.setEmoji(player.paused ? "<:trackPlay:1132326577934438572>" : "<:trackPause:1132326574088265871>"),
 				new ButtonBuilder()
 					.setCustomId("music:next")
@@ -73,6 +73,16 @@ module.exports = (player, track) => {
 					.setCustomId("music:stop")
 					.setStyle(ButtonStyle.Secondary)
 					.setEmoji("<:trackStop:1132343217564692590>"),
+				new ButtonBuilder()
+					.setCustomId("music:repeat")
+					.setStyle(player.repeat ? ButtonStyle.Primary : ButtonStyle.Secondary)
+					.setEmoji(
+						[
+							"<:trackRepeatOff:1132326594149621873>",
+							"<:trackRepeat:1132326588374069349>",
+							"<:trackRepeatOne:1132326598847242260>",
+						][player.repeat],
+					),
 			],
 		},
 		{

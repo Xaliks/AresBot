@@ -1,12 +1,12 @@
 const { SlashCommandBuilder, SlashCommandStringOption } = require("discord.js");
-const { LoadType, SearchServices } = require("../../system/structures/MusicManager");
+const { LoadType, SearchService } = require("../../system/structures/MusicManager");
 const _ = require("lodash");
 
 module.exports.run = async (interaction) => {
 	await interaction.deferReply();
 
 	const query = interaction.options.getString("запрос");
-	const service = interaction.options.getString("сервис") || SearchServices.yandexMusic;
+	const service = interaction.options.getString("сервис") || SearchService.yandexMusic;
 
 	if (!interaction.member.voice.channel) {
 		return bot.functions.error(interaction, "Вы должны находиться в голосовом канале!", { command: this });
@@ -111,7 +111,6 @@ module.exports.run = async (interaction) => {
 		textChannel: interaction.channel,
 		requestedBy: interaction.user,
 		addToQueue: result.loadType !== LoadType.PLAYLIST,
-		fetchLyrics: true,
 	});
 };
 
@@ -125,10 +124,10 @@ module.exports.command = new SlashCommandBuilder()
 			.setName("сервис")
 			.setDescription("Сервис для поиска трека")
 			.setChoices(
-				{ name: "Yandex Music", name_localizations: { ru: "Яндекс Музыка" }, value: SearchServices.yandexMusic },
-				{ name: "Spotify", value: SearchServices.spotify },
-				{ name: "Youtube", value: SearchServices.youtube },
-				// { name: "SoundCloud", value: SearchServices.soundCloud },
+				{ name: "Yandex Music", name_localizations: { ru: "Яндекс Музыка" }, value: SearchService.yandexMusic },
+				{ name: "Spotify", value: SearchService.spotify },
+				{ name: "Youtube", value: SearchService.youtube },
+				// { name: "SoundCloud", value: SearchService.soundCloud },
 			),
 	);
 

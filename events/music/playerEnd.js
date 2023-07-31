@@ -1,6 +1,6 @@
 const _ = require("lodash");
 const Embed = require("../../system/structures/Embed");
-const { TrackEndReason } = require("../../system/structures/MusicManager");
+const { TrackEndReason, RepeatMode } = require("../../system/structures/MusicManager");
 
 module.exports = (player, track, reason) => {
 	if (reason === TrackEndReason.REPLACED) return;
@@ -35,18 +35,33 @@ module.exports = (player, track, reason) => {
 			return player.destroyPlayer();
 		}
 
-		player.playTrack({
-			track: player.queue.nextTracks[0],
-			queuePosition: player.queue.position + 1,
-			addToQueue: false,
-		});
+		if (player.repeat === RepeatMode.track) {
+			player.playTrack({
+				track: player.queue.currentTrack,
+				addToQueue: false,
+			});
+		} else if (player.repeat === RepeatMode.off) {
+			player.playTrack({
+				track: player.queue.nextTracks[0],
+				queuePosition: player.queue.position + 1,
+				addToQueue: false,
+			});
+		}
 	} else {
-		player.textChannel
-			?.send({
-				embeds: [new Embed().setSuccessTitle().setDescription("Очередь воспроизведения окончена. Выхожу из канала.")],
-			})
-			.catch(_.noop);
+		if (player.repeat === RepeatMode.queue) {
+			player.playTrack({
+				track: player.queue.get(1),
+				queuePosition: 1,
+				addToQueue: false,
+			});
+		} else {
+			player.textChannel
+				?.send({
+					embeds: [new Embed().setSuccessTitle().setDescription("Очередь воспроизведения окончена. Выхожу из канала.")],
+				})
+				.catch(_.noop);
 
-		player.destroyPlayer();
+			player.destroyPlayer();
+		}
 	}
 };

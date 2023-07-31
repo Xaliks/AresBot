@@ -134,7 +134,6 @@ module.exports = async (interaction) => {
 		const playTrackOptions = {
 			addToQueue: false,
 			force: true,
-			fetchLyrics: true,
 		};
 
 		if (interactionId === "previous") {
@@ -201,6 +200,14 @@ module.exports = async (interaction) => {
 
 	if (interactionId === "shuffle") {
 		player.queue.shuffle();
+
+		player.emit("update", track);
+
+		return interaction.deferUpdate();
+	}
+
+	if (interactionId === "repeat") {
+		player.repeat = [2, 0, 1].at(player.repeat - 1);
 
 		player.emit("update", track);
 

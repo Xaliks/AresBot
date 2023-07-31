@@ -45,11 +45,17 @@ const TrackEndReason = {
 	LOAD_FAILED: "loadFailed",
 };
 
-const SearchServices = {
+const SearchService = {
 	yandexMusic: "ymsearch",
 	spotify: "spsearch",
 	youtube: "ytsearch",
 	// soundCloud: "scsearch"
+};
+
+const RepeatMode = {
+	off: 0,
+	track: 1,
+	queue: 2,
 };
 
 const ManagerDefaultOptions = {
@@ -292,6 +298,7 @@ class Player extends EventEmitter {
 		this.filters = {};
 		this.textChannel = null;
 		this.messageId = null;
+		this.repeat = RepeatMode.off;
 	}
 
 	emit(name, ...args) {
@@ -333,7 +340,6 @@ class Player extends EventEmitter {
 		textChannel,
 		requestedBy,
 		force = false,
-		fetchLyrics,
 	} = {}) {
 		this.paused = paused;
 		this.position = position;
@@ -354,13 +360,13 @@ class Player extends EventEmitter {
 				// If not found, trying to find on youtube
 				const yandexMusicTrack = await this.node.rest.searchTrack(
 					`${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
-					[SearchServices.yandexMusic],
+					[SearchService.yandexMusic],
 				);
 				if (yandexMusicTrack.loadType === LoadType.SEARCH) {
 					track.yandexMusicUrlTimestamp = 0;
 					track.id = yandexMusicTrack.data[0].id;
 					track.length = yandexMusicTrack.data[0].length;
-					if (fetchLyrics) track.fetchLyrics({ sourceName: "yandexMusic" });
+					track.fetchLyrics({ sourceName: "yandexMusic" });
 				} else {
 					const youtubeVideo = await this.node.rest.findTrackYoutube(track);
 					if (youtubeVideo) {
@@ -403,7 +409,7 @@ class Player extends EventEmitter {
 		if (queuePosition) this.queue.position = queuePosition;
 		if (textChannel) this.textChannel = textChannel;
 		if (requestedBy) track.requestedBy = requestedBy;
-		if (fetchLyrics) track.fetchLyrics();
+		track.fetchLyrics();
 
 		if (force || !this.playing) {
 			await this.node.rest.updatePlayer({
@@ -773,7 +779,7 @@ class Rest {
 	 * @param {Array<String>} searchServices Array with search services. Available: "ytsearch", "spsearch", "ymsearch"
 	 * @returns {Object}
 	 */
-	async searchTrack(query, searchServices = [SearchServices.youtube]) {
+	async searchTrack(query, searchServices = [SearchService.youtube]) {
 		if (SPOTIFY_TRACK_REGEX.test(query)) {
 			const trackId = query.match(SPOTIFY_TRACK_REGEX).groups.id;
 			const spotifyTrack = await this.node.manager.fetchSpotify(`/tracks/${trackId}`);
@@ -916,8 +922,8 @@ class Rest {
 		const firstTryLoad = await this.resolve(query);
 		if (firstTryLoad.loadType !== LoadType.EMPTY) return firstTryLoad;
 
-		for (const service of searchServices.filter((service) => Object.values(SearchServices).includes(service))) {
-			if (service === SearchServices.yandexMusic) {
+		for (const service of searchServices.filter((service) => Object.values(SearchService).includes(service))) {
+			if (service === SearchService.yandexMusic) {
 				const yandexMusicSongs = await this.node.manager.fetchYandexMusic(
 					`/search?text=${encodeURIComponent(query)}&type=track&page=0`,
 				);
@@ -928,7 +934,7 @@ class Rest {
 					};
 				}
 			}
-			if (service === SearchServices.spotify) {
+			if (service === SearchService.spotify) {
 				const spotifySongs = await this.node.manager.fetchSpotify(`/search?q=${encodeURIComponent(query)}&type=track`);
 				if (spotifySongs.tracks?.total) {
 					return {
@@ -947,7 +953,7 @@ class Rest {
 
 	async findTrackYoutube(track) {
 		const youtubeVideos = await this.resolve(
-			`${SearchServices.youtube}:${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
+			`${SearchService.youtube}:${track.artists.map((artist) => artist.name).join(", ")} - ${track.title}`,
 		);
 		if (youtubeVideos.loadType !== LoadType.SEARCH) return null;
 
@@ -1723,7 +1729,8 @@ module.exports = {
 	OpCode,
 	LoadType,
 	TrackEndReason,
-	SearchServices,
+	SearchService,
+	RepeatMode,
 	Connection,
 	Node,
 	Player,
