@@ -2,6 +2,7 @@ const { escapeMarkdown } = require("discord.js");
 const _ = require("lodash");
 const Paginator = require("../system/structures/Paginator");
 const Embed = require("../system/structures/Embed");
+const { RepeatMode } = require("../system/structures/MusicManager");
 
 module.exports = async (interaction) => {
 	const [, interactionId] = interaction.customId.split(":");
@@ -123,9 +124,7 @@ module.exports = async (interaction) => {
 	}
 
 	if (interactionId === "pause") {
-		await player.pauseTrack();
-
-		player.emit("update", track);
+		player.pauseTrack();
 
 		return interaction.deferUpdate();
 	}
@@ -209,9 +208,7 @@ module.exports = async (interaction) => {
 	}
 
 	if (interactionId === "repeat") {
-		player.repeat = [2, 0, 1].at(player.repeat - 1);
-
-		player.emit("update", track);
+		player.setRepeat([RepeatMode.queue, RepeatMode.off, RepeatMode.track].at(player.repeat - 1));
 
 		return interaction.deferUpdate();
 	}

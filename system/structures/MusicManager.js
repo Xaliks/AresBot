@@ -434,10 +434,13 @@ class Player extends EventEmitter {
 	 */
 	async pauseTrack(paused = !this.paused) {
 		this.paused = paused;
+
 		await this.node.rest.updatePlayer({
 			guildId: this.guildId,
 			playerOptions: { paused },
 		});
+
+		this.emit("update", this.queue.currentTrack);
 
 		return this;
 	}
@@ -448,10 +451,13 @@ class Player extends EventEmitter {
 	 */
 	async seekTo(position) {
 		this.position = position;
+
 		await this.node.rest.updatePlayer({
 			guildId: this.guildId,
 			playerOptions: { position },
 		});
+
+		this.emit("update", this.queue.currentTrack);
 
 		return this;
 	}
@@ -468,6 +474,8 @@ class Player extends EventEmitter {
 			guildId: this.guildId,
 			playerOptions: { volume: this.volume, filters: this.filters },
 		});
+
+		this.emit("update", this.queue.currentTrack);
 
 		return this;
 	}
@@ -486,6 +494,14 @@ class Player extends EventEmitter {
 
 		await this.update(data);
 		this.emit("resumed", this);
+
+		return this;
+	}
+
+	setRepeat(mode) {
+		this.repeat = mode;
+
+		this.emit("update", this.queue.currentTrack);
 
 		return this;
 	}
