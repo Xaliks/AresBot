@@ -742,6 +742,21 @@ class Queue extends Array {
 		return this.at(num - 1);
 	}
 
+	shuffle() {
+		const nextTracks = this.slice(this.position);
+
+		for (let i = nextTracks.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[nextTracks[i], nextTracks[j]] = [nextTracks[j], nextTracks[i]];
+		}
+
+		nextTracks.forEach((track, index) => {
+			this.set(this.position + index + 1, track);
+		});
+
+		return this;
+	}
+
 	get size() {
 		return this.length;
 	}

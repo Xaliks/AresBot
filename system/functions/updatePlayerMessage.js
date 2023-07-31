@@ -97,6 +97,11 @@ module.exports = (player, track) => {
 					.setStyle(ButtonStyle.Secondary)
 					.setDisabled(!track.lyrics)
 					.setEmoji("<:trackLyrics:1132326567146684508>"),
+				new ButtonBuilder()
+					.setCustomId("music:shuffle")
+					.setStyle(ButtonStyle.Secondary)
+					.setDisabled(player.queue.position === player.queue.size)
+					.setEmoji("<:shuffle:1135247496231272530>"),
 			],
 		},
 	];

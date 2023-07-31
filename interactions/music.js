@@ -194,4 +194,12 @@ module.exports = async (interaction) => {
 
 		return interaction.deferUpdate();
 	}
+
+	if (interactionId === "shuffle") {
+		player.queue.shuffle();
+
+		player.emit("update", track);
+
+		return interaction.deferUpdate();
+	}
 };
