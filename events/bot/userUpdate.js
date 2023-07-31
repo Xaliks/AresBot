@@ -19,13 +19,12 @@ module.exports = async (oldUser, user) => {
 			embeds: [embed],
 		};
 
-		// [TODO] после обновы дискорда изменить на username
-		if (oldUser.tag !== user.tag) {
+		if (oldUser.displayName !== user.displayName) {
 			embed.addFields({
 				name: "Изменён никнейм",
-				value: `>	${escapeMarkdown(oldUser.tag)}
+				value: `>	${escapeMarkdown(oldUser.displayName)}
 :arrow_down:
-> ${escapeMarkdown(user.tag)}`,
+> ${escapeMarkdown(user.displayName)}`,
 				inline: false,
 			});
 		}

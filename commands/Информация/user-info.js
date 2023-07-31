@@ -7,7 +7,7 @@ module.exports.run = async (interaction) => {
 	const member = interaction.options.getMember("участник");
 
 	const embed = new Embed()
-		.setAuthor({ name: member.user.tag, iconURL: member.user.displayAvatarURL() })
+		.setAuthor({ name: member.user.displayName, iconURL: member.user.displayAvatarURL() })
 		.setThumbnail(member.displayAvatarURL())
 		.setFooter({ text: `ID: ${member.id}` });
 

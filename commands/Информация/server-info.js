@@ -29,7 +29,7 @@ module.exports.run = async (interaction) => {
 				.setThumbnail(interaction.guild.iconURL({ size: 4096 }))
 				.setTitle(interaction.guild.name)
 				.setDescription(
-					`${emojis.serverOwner} Владелец: **\`${owner ? owner.tag : "Не найден"}\`**
+					`${emojis.serverOwner} Владелец: **${owner || "Не найден"}**
 ${emojis.moderationLevel} Уровень верификации: **\`${verificationLevels[interaction.guild.verificationLevel]}\`**`,
 				)
 				.addField(

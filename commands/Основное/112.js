@@ -13,7 +13,7 @@ module.exports.run = async (interaction) => {
 		content: "<@&1002183732041625651>",
 		embeds: [
 			new Embed()
-				.setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL() })
+				.setAuthor({ name: interaction.user.displayName, iconURL: interaction.user.displayAvatarURL() })
 				.setDescription(escapeMarkdown(reason)),
 		],
 	});

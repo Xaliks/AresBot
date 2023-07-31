@@ -30,14 +30,16 @@ module.exports.run = async (interaction) => {
 
 	return interaction.reply({
 		embeds: [
-			new Embed().setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL() }).addFields(
-				[...fields.entries()].map(([name, commands]) => {
-					return {
-						name,
-						value: commands.join(" "),
-					};
-				}),
-			),
+			new Embed()
+				.setAuthor({ name: interaction.user.displayName, iconURL: interaction.user.displayAvatarURL() })
+				.addFields(
+					[...fields.entries()].map(([name, commands]) => {
+						return {
+							name,
+							value: commands.join(" "),
+						};
+					}),
+				),
 		],
 	});
 };

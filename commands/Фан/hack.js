@@ -39,7 +39,7 @@ module.exports.run = async (interaction) => {
 				return interaction.editReply({
 					embeds: [
 						new Embed()
-							.setAuthor({ name: member.user.tag, iconURL: member.user.displayAvatarURL() })
+							.setAuthor({ name: member.user.displayName, iconURL: member.user.displayAvatarURL() })
 							.setTitle("Взлом прошёл успешно!")
 							.setDescription(
 								`**${escapeMarkdown(member.user.username)}**

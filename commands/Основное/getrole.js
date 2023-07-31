@@ -4,6 +4,7 @@ const {
 	SlashCommandAttachmentOption,
 	ButtonBuilder,
 	ButtonStyle,
+	escapeMarkdown,
 } = require("discord.js");
 const Embed = require("../../system/structures/Embed");
 const aresRoles = require("../../data/aresRoles");
@@ -44,10 +45,10 @@ module.exports.run = async (interaction) => {
 		embeds: [
 			new Embed()
 				.setColor(role.color)
-				.setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL() })
+				.setAuthor({ name: interaction.user.displayName, iconURL: interaction.user.displayAvatarURL() })
 				.setDescription(
 					`${role}
-> Ник: **${nickname}**`,
+> Ник: **${escapeMarkdown(nickname)}**`,
 				)
 				.setImage(screenshot.url),
 		],

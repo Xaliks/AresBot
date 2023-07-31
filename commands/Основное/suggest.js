@@ -16,7 +16,7 @@ module.exports.run = async (interaction) => {
 
 	return interaction.guild.channels.cache.get(bot.config.SuggestionsChannel).send({
 		allowedMentions: { parse: [] },
-		content: `Новая идея от участника ${interaction.user} / ${escapeMarkdown(interaction.user.tag)} / \`${
+		content: `Новая идея от участника ${interaction.user} / ${escapeMarkdown(interaction.user.username)} / \`${
 			interaction.user.id
 		}\`
 > ${escapeMarkdown(suggestion)}`,

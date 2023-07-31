@@ -9,10 +9,7 @@ module.exports.run = async (interaction) => {
 
 	const embed = new Embed()
 		.setImage(user.displayAvatarURL({ size: 4096 }))
-		.setAuthor({
-			name: user.tag,
-			iconURL: user.displayAvatarURL(),
-		})
+		.setAuthor({ name: user.displayName, iconURL: user.displayAvatarURL() })
 		.setDescription(
 			extensions
 				.filter((extension) => !(!user.avatar.startsWith("a_") && extension === "GIF"))

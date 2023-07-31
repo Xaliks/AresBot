@@ -15,7 +15,7 @@ module.exports.run = async (interaction) => {
 	return interaction.reply({
 		embeds: [
 			new Embed()
-				.setAuthor({ name: interaction.user.tag, iconURL: interaction.user.displayAvatarURL() })
+				.setAuthor({ name: interaction.user.displayName, iconURL: interaction.user.displayAvatarURL() })
 				.setTitle("Гей-машина")
 				.setDescription(`${member} на ${_.random(100)}% гей :rainbow_flag:`),
 		],
