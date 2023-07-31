@@ -297,7 +297,7 @@ class Player extends EventEmitter {
 	emit(name, ...args) {
 		this.node.manager.emit(`player${_.capitalize(name)}`, this, ...args);
 
-		return super.emit(name, ...args);
+		return super.emit(name === "error" ? Symbol.for("nodejs.rejection") : name, ...args);
 	}
 
 	get playerData() {
@@ -412,7 +412,7 @@ class Player extends EventEmitter {
 					encodedTrack: track.encoded,
 					paused,
 					position,
-					endTime: endTime || track.length,
+					endTime: endTime || undefined,
 					volume,
 					filters: this.filters,
 				},
@@ -1207,7 +1207,7 @@ class Node extends EventEmitter {
 	emit(name, ...args) {
 		this.manager.emit(`node${_.capitalize(name)}`, this, ...args);
 
-		return super.emit(name, ...args);
+		return super.emit(name === "error" ? Symbol.for("nodejs.rejection") : name, ...args);
 	}
 
 	/**
@@ -1265,8 +1265,8 @@ class Node extends EventEmitter {
 		this.ws = new ws(url.toString(), { headers });
 		this.ws.once("upgrade", (response) => this.open(response));
 		this.ws.once("close", (...args) => this.close(...args));
-		this.ws.on("error", (error) => this.emit("error", error));
-		this.ws.on("message", (data) => this.message(data).catch((error) => this.emit("error", error)));
+		this.ws.on("error", (error) => this.error(error));
+		this.ws.on("message", (data) => this.message(data).catch((error) => this.error(error)));
 	}
 
 	/**
@@ -1320,7 +1320,7 @@ class Node extends EventEmitter {
 					try {
 						await this.resumeInternally();
 					} catch (error) {
-						this.emit("error", error);
+						this.error(error);
 					}
 				}
 
@@ -1363,6 +1363,14 @@ class Node extends EventEmitter {
 
 		if (this.shouldClean) this.clean();
 		else this.reconnect();
+	}
+
+	/**
+	 * To emit error events easily
+	 * @param error error message
+	 */
+	error(error) {
+		this.emit("error", error);
 	}
 
 	/**
