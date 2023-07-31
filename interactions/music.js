@@ -57,7 +57,7 @@ module.exports = async (interaction) => {
 
 			disableButtons: true,
 			totalPages: lyrics.length,
-			restrictToId: interaction.user.id,
+			collectTime: 15 * 60_000,
 		});
 
 		return paginator.start();
@@ -112,7 +112,6 @@ module.exports = async (interaction) => {
 
 			disableButtons: true,
 			totalPages: queue.length,
-			restrictToId: interaction.user.id,
 			collectTime: 15 * 60_000,
 		});
 

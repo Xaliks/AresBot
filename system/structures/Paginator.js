@@ -78,7 +78,10 @@ class Paginator {
 				],
 			});
 
-			const collector = this.message.createMessageComponentCollector({ time: this.collectTime });
+			let message = this.message;
+			if (this.message instanceof InteractionResponse) message = await Object.freeze(this.message).fetch();
+
+			const collector = message.createMessageComponentCollector({ time: this.collectTime });
 
 			collector.on("collect", async (interaction) => {
 				const type = interaction.customId.slice(`${now}`.length);
