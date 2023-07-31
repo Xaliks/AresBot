@@ -1,10 +1,10 @@
 const {
 	ButtonBuilder,
 	ButtonStyle,
-	InteractionResponse,
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
+	InteractionResponse,
 } = require("discord.js");
 const _ = require("lodash");
 const error = require("../functions/error");
@@ -14,7 +14,6 @@ class Paginator {
 		sendOptions,
 		restrictToId,
 		messageSendFunction,
-		messageEditFunction,
 		pageSwitchFunction,
 		collectTime = 120_000,
 		startPage = 1,
@@ -25,7 +24,6 @@ class Paginator {
 		this.sendOptions = sendOptions;
 		this.pageSwitchFunction = pageSwitchFunction;
 		this.messageSendFunction = messageSendFunction;
-		this.messageEditFunction = messageEditFunction;
 		this.restrictToId = restrictToId;
 		this.collectTime = collectTime;
 		this.currentPage = Math.min(startPage, totalPages);
@@ -41,7 +39,7 @@ class Paginator {
 		buttons.set(
 			"left",
 			new ButtonBuilder()
-				.setCustomId(`${now}:left`)
+				.setCustomId(`${now}left`)
 				.setStyle(ButtonStyle.Primary)
 				.setDisabled(this.totalPages === 1 || (this.disableButtons && this.currentPage === 1))
 				.setEmoji("◀️")
@@ -51,7 +49,7 @@ class Paginator {
 			buttons.set(
 				"pages",
 				new ButtonBuilder()
-					.setCustomId(`${now}:pages`)
+					.setCustomId(`${now}pages`)
 					.setStyle(ButtonStyle.Secondary)
 					.setDisabled(this.totalPages === 1)
 					.setLabel(`${this.currentPage} / ${this.totalPages}`),
@@ -60,89 +58,89 @@ class Paginator {
 		buttons.set(
 			"right",
 			new ButtonBuilder()
-				.setCustomId(`${now}:right`)
+				.setCustomId(`${now}right`)
 				.setStyle(ButtonStyle.Primary)
 				.setDisabled(this.totalPages === 1 || (this.disableButtons && this.currentPage === this.totalPages))
 				.setEmoji("▶️")
 				.setLabel("Вперёд"),
 		);
 
-		this.message = await this.messageSendFunction({
-			...this.sendOptions,
-			components: [
-				...(this.sendOptions?.components || []),
-				{
-					type: 1,
-					components: [...buttons.values()],
-				},
-			],
-		});
+		if (this.totalPages > 1) {
+			// InteractionResponse | Message
+			this.message = await this.messageSendFunction({
+				...this.sendOptions,
+				components: [
+					...(this.sendOptions?.components || []),
+					{
+						type: 1,
+						components: [...buttons.values()],
+					},
+				],
+			});
 
-		const collector = this.message.createMessageComponentCollector({ time: this.collectTime });
+			const collector = this.message.createMessageComponentCollector({ time: this.collectTime });
 
-		collector.on("collect", async (interaction) => {
-			const [, type] = interaction.customId.split(":");
+			collector.on("collect", async (interaction) => {
+				const type = interaction.customId.slice(`${now}`.length);
+				if (!buttons.has(type)) return;
 
-			if (!buttons.has(type)) return;
+				if (this.restrictToId && this.restrictToId !== interaction.user.id) {
+					return error(interaction, "Вы должны самостоятельно запустить эту команду, чтобы взаимодействовать с ней!");
+				}
 
-			if (this.restrictToId && this.restrictToId !== interaction.user.id) {
-				return error(interaction, "Вы должны самостоятельно запустить эту команду, чтобы взаимодействовать с ней!", {});
-			}
+				if (type === "pages") {
+					await interaction.showModal(
+						new ModalBuilder()
+							.setCustomId(`${now}`)
+							.setTitle("Переход на страницу")
+							.addComponents({
+								type: 1,
+								components: [
+									new TextInputBuilder()
+										.setCustomId("page")
+										.setLabel(`Страница // Всего страниц: ${this.totalPages}`)
+										.setMinLength(1)
+										.setMaxLength(String(this.totalPages).length)
+										.setRequired(true)
+										.setStyle(TextInputStyle.Short),
+								],
+							}),
+					);
 
-			if (type === "pages") {
-				await interaction.showModal(
-					new ModalBuilder()
-						.setCustomId(`${now}`)
-						.setTitle("Переход на страницу")
-						.addComponents({
-							type: 1,
-							components: [
-								new TextInputBuilder()
-									.setCustomId("page")
-									.setLabel(`Страница // Всего страниц: ${this.totalPages}`)
-									.setMinLength(1)
-									.setMaxLength(String(this.totalPages).length)
-									.setRequired(true)
-									.setStyle(TextInputStyle.Short),
-							],
-						}),
-				);
+					await interaction
+						.awaitModalSubmit({ filter: (interaction) => interaction.customId === `${now}`, time: 2 * 60_000 })
+						.catch(_.noop)
+						.then((interaction) => {
+							const selectedPage = parseInt(interaction.fields.getTextInputValue("page"));
 
-				await interaction
-					.awaitModalSubmit({ filter: (interaction) => interaction.customId === `${now}`, time: 2 * 60_000 })
-					.catch(_.noop)
-					.then(async (interaction) => {
-						const selectedPage = parseInt(interaction.fields.getTextInputValue("page"));
+							if (isNaN(selectedPage) || selectedPage < 1) this.currentPage = 1;
+							else if (selectedPage > this.totalPages) this.currentPage = this.totalPages;
+							else this.currentPage = selectedPage;
 
-						if (isNaN(selectedPage) || selectedPage < 1) this.currentPage = 1;
-						else if (selectedPage > this.totalPages) this.currentPage = this.totalPages;
-						else this.currentPage = selectedPage;
+							return interaction.deferUpdate();
+						});
+				}
 
-						await interaction.deferUpdate();
-					});
-			} else await interaction.deferUpdate();
+				if (type === "left") {
+					if (this.currentPage === 1) this.currentPage = this.totalPages;
+					else --this.currentPage;
+				}
+				if (type === "right") {
+					if (this.currentPage === this.totalPages) this.currentPage = 1;
+					else -++this.currentPage;
+				}
 
-			if (type === "left") {
-				if (this.currentPage === 1) this.currentPage = this.totalPages;
-				else --this.currentPage;
-			}
-			if (type === "right") {
-				if (this.currentPage === this.totalPages) this.currentPage = 1;
-				else -++this.currentPage;
-			}
+				const editOptions = await this.pageSwitchFunction(this.currentPage, interaction);
+				if (!editOptions) return;
 
-			const editOptions = await this.pageSwitchFunction(this.currentPage, interaction);
-			if (!editOptions) return;
+				if (this.disableButtons) {
+					buttons.get("left").setDisabled(this.currentPage === 1);
+					buttons.get("right").setDisabled(this.currentPage === this.totalPages);
+				}
 
-			if (this.disableButtons) {
-				buttons.get("left").setDisabled(this.currentPage === 1);
-				buttons.get("right").setDisabled(this.currentPage === this.totalPages);
-			}
+				buttons.get("pages")?.setLabel(`${this.currentPage} / ${this.totalPages}`);
 
-			buttons.get("pages")?.setLabel(`${this.currentPage} / ${this.totalPages}`);
-
-			this.message = await this.messageEditFunction(
-				{
+				await interaction[interaction.deferred || interaction.replied ? "editReply" : "update"]({
 					...editOptions,
 					components: [
 						...(editOptions.components || []),
@@ -151,29 +149,29 @@ class Paginator {
 							components: [...buttons.values()],
 						},
 					],
-				},
-				this.message,
-			);
-		});
-
-		collector.on("end", async () => {
-			const message =
-				this.message instanceof InteractionResponse
-					? await this.message.interaction.channel.messages
-							.fetch({ message: this.message.interaction.id, force: true })
-							.catch(_.noop)
-					: await this.message.fetch(true).catch(_.noop);
-			if (!message?.components?.length) return;
-
-			buttons.forEach((button) => {
-				button = message.components.at(-1).components.find((b) => b?.data?.custom_id === button.data.customId);
-				if (button) button.data.disabled = true;
+				});
 			});
 
-			this.messageEditFunction({ components: message.components }, message);
-		});
+			collector.on("end", async () => {
+				let components;
 
-		return this.message;
+				if (this.message instanceof InteractionResponse) {
+					components = await Object.freeze(this.message)
+						.fetch()
+						.then((message) => message.components);
+				} else components = this.message.components;
+
+				for (const row of components) {
+					for (const component of row.components) {
+						if (buttons.has((component.customId ?? component.custom_id).slice(`${now}`.length))) {
+							component.data.disabled = true;
+						}
+					}
+				}
+
+				this.message.edit({ components });
+			});
+		}
 	}
 }
 

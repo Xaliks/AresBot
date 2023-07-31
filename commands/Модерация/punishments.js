@@ -39,7 +39,6 @@ module.exports.run = async (interaction) => {
 			return { embeds: [embed] };
 		},
 		messageSendFunction: (sendOptions) => interaction.reply(sendOptions),
-		messageEditFunction: (editOptions) => interaction.editReply(editOptions),
 
 		totalPages: pages.length,
 		restrictToId: interaction.user.id,

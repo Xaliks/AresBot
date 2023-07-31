@@ -49,7 +49,6 @@ module.exports = async (interaction) => {
 				return { embeds: [embed] };
 			},
 			messageSendFunction: (sendOptions) => interaction.reply(sendOptions),
-			messageEditFunction: (editOptions) => interaction.editReply(editOptions),
 
 			disableButtons: true,
 			totalPages: lyrics.length,
@@ -105,12 +104,11 @@ module.exports = async (interaction) => {
 				return { embeds: [embed] };
 			},
 			messageSendFunction: (sendOptions) => interaction.reply(sendOptions),
-			messageEditFunction: (editOptions) => interaction.editReply(editOptions),
 
 			disableButtons: true,
 			totalPages: queue.length,
 			restrictToId: interaction.user.id,
-			collectTime: 60_000 * 60,
+			collectTime: 15 * 60_000,
 		});
 
 		return paginator.start();
