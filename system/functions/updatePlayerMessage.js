@@ -1,5 +1,6 @@
 const { ButtonBuilder, ButtonStyle, escapeMarkdown } = require("discord.js");
 const Embed = require("../structures/Embed");
+const { RepeatMode } = require("../structures/MusicManager");
 
 module.exports = (player, track) => {
 	track ||= player.queue.currentTrack;
@@ -33,7 +34,10 @@ module.exports = (player, track) => {
 
 	if (nextTracks.length) {
 		const tracks = nextTracks.slice(0, 3).map((track, index) => {
-			return `${index + player.queue.position + 1}. [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
+			let position = index + player.queue.position + 1;
+			if (position > player.queue.size) position -= player.queue.size;
+
+			return `${position}. [\`${track.title.replace(/`/g, "'")}\`](<${track.url}>) [${
 				track.isStream ? "Эфир" : bot.functions.humanizeTime(track.length, false)
 			}] — ${track.requestedBy}`;
 		});
@@ -67,7 +71,7 @@ module.exports = (player, track) => {
 				new ButtonBuilder()
 					.setCustomId("music:next")
 					.setStyle(ButtonStyle.Secondary)
-					.setDisabled(player.queue.position >= player.queue.size)
+					.setDisabled(player.queue.position >= player.queue.size && player.repeat !== RepeatMode.queue)
 					.setEmoji("<:trackNext:1132326571101917294>"),
 				new ButtonBuilder()
 					.setCustomId("music:stop")
@@ -79,8 +83,8 @@ module.exports = (player, track) => {
 					.setEmoji(
 						[
 							"<:trackRepeatOff:1132326594149621873>",
-							"<:trackRepeat:1132326588374069349>",
 							"<:trackRepeatOne:1132326598847242260>",
+							"<:trackRepeat:1132326588374069349>",
 						][player.repeat],
 					),
 			],

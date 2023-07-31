@@ -40,7 +40,7 @@ module.exports = (player, track, reason) => {
 				track: player.queue.currentTrack,
 				addToQueue: false,
 			});
-		} else if (player.repeat === RepeatMode.off) {
+		} else {
 			player.playTrack({
 				track: player.queue.nextTracks[0],
 				queuePosition: player.queue.position + 1,

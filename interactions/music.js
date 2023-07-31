@@ -137,12 +137,14 @@ module.exports = async (interaction) => {
 		};
 
 		if (interactionId === "previous") {
+			if (!player.queue.previousTracks.length) return bot.functions.error(interaction, "Список предыдущих треков пуст!");
+
 			[playTrackOptions.track] = player.queue.previousTracks;
 			playTrackOptions.queuePosition = player.queue.position - 1;
 		}
 		if (interactionId === "next") {
 			[playTrackOptions.track] = player.queue.nextTracks;
-			playTrackOptions.queuePosition = player.queue.position + 1;
+			playTrackOptions.queuePosition = player.queue.position === player.queue.size ? 1 : player.queue.position + 1;
 		}
 
 		player.playTrack(playTrackOptions);

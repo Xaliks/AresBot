@@ -293,7 +293,7 @@ class Player extends EventEmitter {
 		this.volume = 100;
 		this.paused = false;
 		this.position = 0;
-		this.queue = new Queue();
+		this.queue = new Queue(this);
 		this.ping = 0;
 		this.filters = {};
 		this.textChannel = null;
@@ -525,7 +525,7 @@ class Player extends EventEmitter {
 		this.volume = 100;
 		this.paused = false;
 		this.position = 0;
-		this.queue = new Queue();
+		this.queue = new Queue(this);
 		this.ping = 0;
 		this.filters = {};
 		this.textChannel = null;
@@ -697,9 +697,10 @@ class Track {
 }
 
 class Queue extends Array {
-	constructor(...args) {
-		super(...args);
+	constructor(player) {
+		super();
 
+		this.player = player;
 		this.position = 0;
 	}
 
@@ -708,7 +709,7 @@ class Queue extends Array {
 	}
 
 	get nextTracks() {
-		return this.slice(this.position);
+		return this.slice(this.position).concat(this.player.repeat === RepeatMode.queue ? this.previousTracks.reverse() : []);
 	}
 
 	get previousTracks() {
