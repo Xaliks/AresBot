@@ -17,8 +17,8 @@ module.exports = async (client, isReload = false) => {
 		const guild = bot.guilds.cache.get(bot.config.GuildId);
 
 		guild.members.fetch().catch(_.noop);
-		await guild.bans.fetch();
-		await bot.application.commands.fetch();
+		await guild.bans.fetch().catch(_.noop);
+		await bot.application.commands.fetch().catch(_.noop);
 
 		loadEvents();
 
@@ -38,76 +38,82 @@ function update(guild) {
 }
 
 async function updateOrders(guild) {
-	const lastOrders = await fetch("https://site.aresmine.ru:8080/orders/last/15").then((data) => data.json());
+	const response = await fetch("https://site.aresmine.ru:8080/orders/last/15");
 
-	for (const rawOrder of lastOrders.sort((a, b) => a.id - b.id)) {
-		const order = {
-			id: rawOrder.id,
-			nickname: rawOrder.userName,
-			productId: rawOrder.productId,
-			productName: rawOrder.productName,
-			promoId: rawOrder.promoId,
-			price: rawOrder.finalPrice,
-			createdAt: new Date(rawOrder.created),
-			paidAt: new Date(rawOrder.paid),
-			selectedServer: rawOrder.selectedServer,
-			serverResponse: rawOrder.response,
-			ip: rawOrder.ip,
-		};
+	try {
+		const lastOrders = await response.json();
 
-		if (!bot.temp.get("lastOrder")) {
-			const lastMsgs = await guild.channels.cache.get(bot.config.logThreads.orders).messages.fetch();
+		for (const rawOrder of lastOrders.sort((a, b) => a.id - b.id)) {
+			const order = {
+				id: rawOrder.id,
+				nickname: rawOrder.userName,
+				productId: rawOrder.productId,
+				productName: rawOrder.productName,
+				promoId: rawOrder.promoId,
+				price: rawOrder.finalPrice,
+				createdAt: new Date(rawOrder.created),
+				paidAt: new Date(rawOrder.paid),
+				selectedServer: rawOrder.selectedServer,
+				serverResponse: rawOrder.response,
+				ip: rawOrder.ip,
+			};
 
-			const [lastOrderId] = lastMsgs
-				.map((msg) => parseInt(msg.content.match(/#\d+/)?.[0].slice(1)) || 0)
-				.sort((a, b) => b - a);
+			if (!bot.temp.get("lastOrder")) {
+				const lastMsgs = await guild.channels.cache.get(bot.config.logThreads.orders).messages.fetch();
 
-			bot.temp.set("lastOrder", lastOrderId);
-		}
+				const [lastOrderId] = lastMsgs
+					.map((msg) => parseInt(msg.content.match(/#\d+/)?.[0].slice(1)) || 0)
+					.sort((a, b) => b - a);
 
-		if (order.id <= bot.temp.get("lastOrder")) continue;
-		bot.temp.set("lastOrder", order.id);
-
-		const embed = new Embed()
-			.setAuthor({ name: order.nickname, iconURL: `https://minotar.net/avatar/${order.nickname}/100` })
-			.setTitle(order.productName)
-			.addFields(
-				{
-					name: "Цена",
-					value: `${order.price}₽`,
-					inline: true,
-				},
-				{
-					name: "Сервер",
-					value:
-						{ grief: "Классический гриф", hard: "Анархия" }[order.selectedServer] || order.selectedServer || "AresMine",
-					inline: true,
-				},
-				{
-					name: "Ответ от сервера",
-					value: `\`\`\`json\n${order.serverResponse}\n\`\`\``,
-					inline: false,
-				},
-			)
-			.setTimestamp(order.createdAt);
-
-		const cache = bot.cache.users.find((user) => user.aresNickname === order.nickname);
-		if (cache) {
-			const member = await guild.members.fetch(cache.id).catch(_.noop);
-			if (member) {
-				if (_.isEmpty(cache.discordUser)) cache.discordUser = member.user;
-				embed.setFooter({ text: member.user.username, iconURL: member.user.displayAvatarURL() });
-
-				await bot.functions.updateRole(member, cache.aresNickname);
+				bot.temp.set("lastOrder", lastOrderId);
 			}
-		}
 
-		bot.functions.serverLog("orders", {
-			content: `#${order.id}. Оплачен <t:${Math.round(order.paidAt.getTime() / 1_000)}:d> <t:${Math.round(
-				order.paidAt.getTime() / 1_000,
-			)}:T>`,
-			embeds: [embed],
-		});
+			if (order.id <= bot.temp.get("lastOrder")) continue;
+			bot.temp.set("lastOrder", order.id);
+
+			const embed = new Embed()
+				.setAuthor({ name: order.nickname, iconURL: `https://minotar.net/avatar/${order.nickname}/100` })
+				.setTitle(order.productName)
+				.addFields(
+					{
+						name: "Цена",
+						value: `${order.price}₽`,
+						inline: true,
+					},
+					{
+						name: "Сервер",
+						value:
+							{ grief: "Классический гриф", hard: "Анархия" }[order.selectedServer] || order.selectedServer || "AresMine",
+						inline: true,
+					},
+					{
+						name: "Ответ от сервера",
+						value: `\`\`\`json\n${order.serverResponse}\n\`\`\``,
+						inline: false,
+					},
+				)
+				.setTimestamp(order.createdAt);
+
+			const cache = bot.cache.users.find((user) => user.aresNickname === order.nickname);
+			if (cache) {
+				const member = await guild.members.fetch(cache.id).catch(_.noop);
+				if (member) {
+					if (_.isEmpty(cache.discordUser)) cache.discordUser = member.user;
+					embed.setFooter({ text: member.user.username, iconURL: member.user.displayAvatarURL() });
+
+					await bot.functions.updateRole(member, cache.aresNickname);
+				}
+			}
+
+			bot.functions.serverLog("orders", {
+				content: `#${order.id}. Оплачен <t:${Math.round(order.paidAt.getTime() / 1_000)}:d> <t:${Math.round(
+					order.paidAt.getTime() / 1_000,
+				)}:T>`,
+				embeds: [embed],
+			});
+		}
+	} catch (error) {
+		console.error(error);
 	}
 }
 
